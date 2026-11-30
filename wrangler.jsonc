@@ -1,0 +1,9 @@
+{
+  // Static-assets Worker: deploys to https://shoe-trainer.workbench-co.workers.dev
+  "name": "shoe-trainer",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "single-page-application"
+  }
+}
