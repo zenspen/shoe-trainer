@@ -78,6 +78,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .print small{display:block;font:500 11px "DM Sans",sans-serif;color:#ffffff70;margin-top:2px}
 .msg{min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:14px;font-weight:600;padding:4px 10px;transition:opacity .25s}
 .msg span{padding:6px 12px;border-radius:12px;background:#0005}
+.msg .shoenote{display:block;margin-top:4px;color:var(--gold);font-size:13px;font-weight:600}
 .msg .good{color:var(--good)}.msg .bad{color:var(--bad)}
 .seats{flex:1;display:flex;justify-content:center;align-items:center;gap:4px;padding-bottom:4px}
 .seat{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:6px;max-width:220px;padding:6px 2px;border-radius:16px;transition:background .2s}
@@ -310,6 +311,8 @@ let G={shoe:[],pos:0,cut:0,rc:0,cid:0,seats:[],dealer:[],phase:'bet',bank:+load(
 let X; // session stats
 function newSession(resetBank){X={rounds:0,graded:0,correct:0,hinted:0,mistakes:[],checks:[],peeks:0,ins:{n:0,ok:0},startBank:resetBank?S.start:G.bank,bjs:0,wins:0,losses:0,pushes:0,shoes:1};if(resetBank)G.bank=S.start;save('bjt-session',X)}
 X=load('bjt-session',null);if(!X||X.startBank==null)newSession(false);
+// clean up duplicate count checks recorded while the Lock it in button was broken (one per hand)
+{const seen=new Set();X.checks=X.checks.filter(c=>{if(c.r==null)return true;if(seen.has(c.r))return false;seen.add(c.r);return true});save('bjt-session',X)}
 
 function newShoe(){const a=[];for(let d=0;d<S.decks;d++)for(const s of SUITS)for(const r of RANKS)a.push({r,s});
   const rnd=n=>{try{const b=new Uint32Array(1);crypto.getRandomValues(b);return b[0]%n}catch(e){return Math.floor(Math.random()*n)}};
@@ -360,7 +363,7 @@ function render(){
   const p=G.phase;$('#actBar').hidden=p!=='play';$('#insBar').hidden=p!=='insure';$('#betBar').hidden=!(p==='bet'||p==='done');
   if(p==='play'&&G.o){for(const b of document.querySelectorAll('#actBar [data-a]')){const a=b.dataset.a;b.disabled=!(a==='H'||a==='S'||(a==='D'&&G.o.canD)||(a==='P'&&G.o.canP)||(a==='R'&&G.o.canR))}}
   $('#betAmt').textContent=fmt(G.bet)+(S.hands>1?' × '+S.hands:'');
-  $('#dealBtn').textContent=p==='done'?'Next hand':'Deal';
+  $('#dealBtn').textContent=G.shoe.length&&G.pos>=G.cut?'Shuffle & deal':p==='done'?'Next hand':'Deal';
   $('#printTxt').innerHTML=`Blackjack pays ${S.bj===1.5?'3 to 2':'6 to 5'}<small>Dealer ${S.h17?'hits soft 17':'stands on all 17s'} · ${S.decks} deck${S.decks>1?'s':''}${S.das?' · Double after split':''}${S.surr?' · Late surrender':''}</small>`;
 }
 let msgT;function msg(html,cls='',ms=0){clearTimeout(msgT);$('#msg').innerHTML=html?`<span class="${cls}">${html}</span>`:'';if(ms)msgT=setTimeout(()=>{$('#msg').innerHTML=''},ms)}
@@ -407,12 +410,16 @@ function endRound(){
   let net=-G.ins;for(const s of G.seats)if(s.kind==='you')for(const h of s.hands)net+=h.ret-h.bet;
   L.net+=net;L.hands++;saveL();sync();
   const m=$('#msg').textContent;
-  msg((m&&m.startsWith('Dealer has')?m+' · ':'')+(net>0?'You won '+fmt(net):net<0?'You lost '+fmt(-net):'Push — even'),net>0?'good':net<0?'bad':'');
+  const note=shoeNote();
+  msg((m&&m.startsWith('Dealer has')?m+' · ':'')+(net>0?'You won '+fmt(net):net<0?'You lost '+fmt(-net):'Push — even')+(note?`<br><small class="shoenote">${note}</small>`:''),net>0?'good':net<0?'bad':'');
   if(S.check&&X.rounds%S.check===0)G.checkDue=true;
   save('bjt-bank',G.bank);save('bjt-session',X);render();
   maybeLevelUp();
 }
 function saveP(){save('bjt-prog',P)}
+// Like a real table: once the cut card comes out, the shoe is shuffled before the next hand.
+function shoeNote(){if(G.pos>=G.cut)return 'Cut card is out. Shuffle before the next hand, so the count resets to 0 — bet like it\'s a fresh shoe.';
+  const per=Math.round((S.hands+S.bots+1)*2.8);return G.cut-G.pos<per?'Cut card is close — this is probably the last hand of the shoe.':''}
 function ready(){const L=LV[P.lvl-1];return P.lvl<10&&P.streak>=L.streak&&P.g>=MIN_DEC&&P.c/P.g>=L.acc}
 function maybeLevelUp(){if(!ready())return Promise.resolve();
   P.lvl++;P.streak=0;P.g=0;P.c=0;saveP();const L=LV[P.lvl-1];
@@ -491,7 +498,7 @@ function countCheck(){return new Promise(done=>{let rc=0,tc=0;
     for(const b of document.querySelectorAll('#sheet [data-s]'))b.onclick=()=>{if(b.dataset.s==='rc')rc+=+b.dataset.d;else tc+=+b.dataset.d;draw_()};
     $('#ccSkip').onclick=()=>{close();done()};
     $('#ccGo').onclick=()=>{const atc=Math.trunc(TC());X.checks.push({g:rc,a:G.rc,tg:tc,ta:atc,r:X.rounds});save('bjt-session',X);L.checks++;if(rc===G.rc)L.exact++;saveL();
-      const L=LV[P.lvl-1],counts=S.speed>=L.speed,lvNote=P.lvl>=10?'':counts?(rc===G.rc?`Streak ${P.streak+1}/${L.streak} toward level ${P.lvl+1}`:'Streak reset'):`Speed ${S.speed} is below level pace (${L.speed}) — this check doesn't count toward leveling`;
+      const LL=LV[P.lvl-1],counts=S.speed>=LL.speed,lvNote=P.lvl>=10?'':counts?(rc===G.rc?`Streak ${P.streak+1}/${LL.streak} toward level ${P.lvl+1}`:'Streak reset'):`Speed ${S.speed} is below level pace (${LL.speed}) — this check doesn't count toward leveling`;
       if(counts&&P.lvl<10){P.streak=rc===G.rc?P.streak+1:0;saveP()}
       const ok=rc===G.rc,tok=Math.abs(tc-atc)<=0;
       $('#sheet').innerHTML=`<h2>${ok?'Nailed it':'Off by '+Math.abs(rc-G.rc)}</h2>
