@@ -28,12 +28,22 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #app{height:100dvh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 .top{display:flex;align-items:center;gap:8px;padding:8px 12px 6px}
-.bank{display:flex;flex-direction:column;line-height:1.1;min-width:84px}
+.bank{display:flex;flex-direction:column;line-height:1.1;min-width:70px}
 .lbl{font-size:12px;color:var(--mute)}
-.bank b{font-size:18px;font-variant-numeric:tabular-nums}
-.pill{flex:1;height:40px;border-radius:20px;background:#ffffff12;border:1px solid #ffffff22;font-weight:600;font-size:14px;font-variant-numeric:tabular-nums}
+.bank b{font-size:17px;font-variant-numeric:tabular-nums}
+.pill{flex:1;height:40px;border-radius:20px;background:#ffffff12;border:1px solid #ffffff22;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
 .pill.on{background:var(--gold);color:#1b1405;border-color:transparent}
-.hb{height:40px;padding:0 12px;border-radius:12px;background:#ffffff12;font-size:14px;font-weight:600}
+.hb.ic{width:40px;padding:0;display:grid;place-items:center}
+.field{display:block;margin:12px 0}
+.field span{display:block;font-size:13px;color:var(--mute);margin-bottom:6px}
+.field input,.field textarea{width:100%;font:16px "DM Sans",sans-serif;color:var(--ink);background:#0006;border:1px solid #ffffff22;border-radius:12px;padding:12px}
+.field textarea{min-height:130px;resize:vertical}
+.field input:focus,.field textarea:focus{outline:2px solid var(--gold);outline-offset:1px}
+.stars{display:flex;gap:6px}
+.stars button{width:44px;height:44px;font-size:26px;color:#ffffff40}
+.stars button.on{color:var(--gold)}
+.hp{position:absolute;left:-9999px}
+.hb{height:40px;padding:0 10px;border-radius:12px;background:#ffffff12;font-size:14px;font-weight:600}
 .shoe{display:flex;align-items:center;gap:8px;padding:0 12px 8px;font-size:12px;color:var(--mute)}
 .lv{height:30px;padding:0 9px;border-radius:15px;background:var(--gold);color:#1b1405;font-weight:700;font-size:12px;white-space:nowrap}
 .spd{display:flex;align-items:center;background:#ffffff12;border-radius:15px;height:30px;font-size:12px;font-weight:600;color:var(--ink);white-space:nowrap}
@@ -142,9 +152,10 @@ h3{font-size:15px;margin:16px 0 6px}
 <div id="app">
   <header class="top">
     <div class="bank"><span class="lbl">Chips</span><b id="bank">$1,000</b></div>
-    <button id="countPill" class="pill" aria-live="polite">Peek at count</button>
+    <button id="countPill" class="pill" aria-live="polite">Peek count</button>
     <button id="statsBtn" class="hb">Stats</button>
     <button id="setupBtn" class="hb">Setup</button>
+    <button id="fbBtn" class="hb ic" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
   </header>
   <div class="shoe"><span id="shoeTxt">2 decks</span><div class="meter"><i id="meterFill"></i><b id="cutMark"></b></div><button id="lvChip" class="lv">Lv 1</button><div class="spd"><button id="spdDn" aria-label="Slower">−</button><span id="spdTxt">Speed 3</span><button id="spdUp" aria-label="Faster">+</button></div></div>
   <main class="felt">
@@ -448,7 +459,7 @@ let peekT;
 $('#countPill').onclick=()=>{const p=$('#countPill');if(p.classList.contains('on')){hidePeek();return}
   X.peeks++;save('bjt-session',X);const tc=TC();if(P.streak){P.streak=0;saveP();setTimeout(()=>msg('Peeking reset your count streak','bad',1800),50)}
   p.textContent=`RC ${sgn(G.rc)} · TC ${sgn(Math.round(tc*10)/10)}`;p.classList.add('on');clearTimeout(peekT);peekT=setTimeout(hidePeek,2600)};
-function hidePeek(){const p=$('#countPill');p.classList.remove('on');p.textContent='Peek at count'}
+function hidePeek(){const p=$('#countPill');p.classList.remove('on');p.textContent='Peek count'}
 function countCheck(){return new Promise(done=>{let rc=0,tc=0;
   const draw_=()=>{$('#sheet').innerHTML=`<h2>Count check</h2><p>Hand ${X.rounds}. No peeking — what's the running count right now?</p>
     <div class="stepper"><button data-s="rc" data-d="-1" aria-label="Minus one">−</button><output id="rcOut">${sgn(rc)}</output><button data-s="rc" data-d="1" aria-label="Plus one">+</button></div>
@@ -524,11 +535,40 @@ function report(){const acc=X.graded?Math.round(X.correct/X.graded*100):null;
     </div>
     ${ch.length?`<h3>Count checks</h3><div class="list">${ch.slice(-10).reverse().map(c=>`<div><span>Hand ${c.r}: you said ${sgn(c.g)}</span><span class="${c.g===c.a?'ok':''}">${c.g===c.a?'Correct':'<em>Was '+sgn(c.a)+'</em>'}</span></div>`).join('')}</div>`:''}
     ${X.mistakes.length?`<h3>Recent misplays</h3><div class="list">${X.mistakes.slice(-15).reverse().map(m=>`<div><span>${m.h} vs ${m.up}${m.dev?` <small style="color:var(--mute)">(TC ${sgn(m.tc)})</small>`:''}</span><span>You: <em>${m.you}</em> · Book: <b>${m.bk}</b></span></div>`).join('')}</div>`:''}
+    <button class="ab" id="rpFb" style="width:100%;margin-top:16px">Send feedback</button>
     <div class="btns"><button class="ab" id="rpNew">New session</button><button class="ab big" id="rpOk">Keep playing</button></div>`;
-  $('#rpOk').onclick=close;
+  $('#rpOk').onclick=close;$('#rpFb').onclick=feedback;
   $('#lvReset')&&($('#lvReset').onclick=()=>{P={lvl:1,streak:0,g:0,c:0};saveP();report();render()});
   $('#rpNew').onclick=()=>{newSession(true);save('bjt-bank',G.bank);newShoe();G.seats=[];G.dealer=[];G.phase='bet';close();render();msg('New session · fresh shoe','',1800)};
   open()}
+
+/* ---------- feedback ---------- */
+function feedback(){let kind='Idea',rating=0;const d=load('bjt-fb-draft',{name:'',msg:''});
+  const draw_=()=>{$('#sheet').innerHTML=`<h2>Send feedback</h2><p>Bugs, ideas, anything. Your level and table settings get attached automatically.</p>
+    <label class="field"><span>Your name (optional)</span><input id="fbName" maxlength="60" autocomplete="given-name" value=""></label>
+    <div class="opt" style="border:0;padding:4px 0"><span>Type</span><div class="seg">${['Bug','Idea','Love it','Other'].map(k=>`<button data-kind="${k}" class="${k===kind?'on':''}">${k}</button>`).join('')}</div></div>
+    <div class="opt" style="border:0;padding:4px 0"><span>Rating <small>optional</small></span><div class="stars">${[1,2,3,4,5].map(n=>`<button data-r="${n}" class="${n<=rating?'on':''}" aria-label="${n} star${n>1?'s':''}">★</button>`).join('')}</div></div>
+    <label class="field"><span>What's on your mind?</span><textarea id="fbMsg" maxlength="4000" placeholder="e.g. Count checks should also ask for the true count only every other time"></textarea></label>
+    <input class="hp" id="fbHp" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <p id="fbErr" style="color:var(--bad);min-height:1em;margin:0"></p>
+    <div class="btns"><button class="ab" id="fbCancel">Cancel</button><button class="ab big" id="fbSend">Send</button></div>`;
+    $('#fbName').value=d.name;$('#fbMsg').value=d.msg;
+    const keep=()=>{d.name=$('#fbName').value;d.msg=$('#fbMsg').value;save('bjt-fb-draft',d)};
+    $('#fbName').oninput=keep;$('#fbMsg').oninput=keep;
+    for(const b of document.querySelectorAll('#sheet [data-kind]'))b.onclick=()=>{keep();kind=b.dataset.kind;draw_()};
+    for(const b of document.querySelectorAll('#sheet [data-r]'))b.onclick=()=>{keep();rating=+b.dataset.r===rating?0:+b.dataset.r;draw_()};
+    $('#fbCancel').onclick=()=>{keep();close()};
+    $('#fbSend').onclick=async()=>{keep();const message=d.msg.trim();if(!message){$('#fbErr').textContent='Write a quick note first.';return}
+      const btn=$('#fbSend');btn.disabled=true;btn.textContent='Sending…';
+      const settings=['decks','hands','bots','skill','speed','check','dev','h17','das','surr'].map(k=>k+'='+S[k]).join(' ');
+      try{const r=await fetch('/api/feedback',{method:'POST',headers:{'content-type':'application/json'},
+          body:JSON.stringify({name:d.name.trim(),kind,rating:rating||null,message,level:P.lvl,settings,device:navigator.userAgent.slice(0,200),website:$('#fbHp').value})});
+        if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error||'Server error');
+        save('bjt-fb-draft',{name:d.name,msg:''});
+        $('#sheet').innerHTML=`<h2>Thanks${d.name.trim()?', '+d.name.trim().replace(/[&<>"']/g,''):''}</h2><p>Got it. It goes straight to Spencer.</p><div class="btns" style="grid-template-columns:1fr"><button class="ab big" id="fbDone">Back to the table</button></div>`;
+        $('#fbDone').onclick=close}
+      catch(e){btn.disabled=false;btn.textContent='Send';$('#fbErr').textContent="Couldn't send right now. Your note is saved; try again in a minute."}}};
+  open();draw_()}
 
 /* ---------- controls ---------- */
 for(const b of document.querySelectorAll('#actBar [data-a]'))b.onclick=()=>{if(G.phase==='play'&&!b.disabled&&G.resolve){const r=G.resolve;G.resolve=null;r(b.dataset.a)}};
@@ -539,6 +579,7 @@ for(const c of document.querySelectorAll('[data-c]'))c.onclick=()=>{if(G.phase!=
   G.bet=G.bet===G._lastClear?v:G.bet+v;G._lastClear=null;if(G.bet*S.hands>G.bank)G.bet=Math.max(5,Math.floor(G.bank/S.hands/5)*5);save('bjt-bet',G.bet);render()};
 $('#clearBet').onclick=()=>{G.bet=5;G._lastClear=5;save('bjt-bet',G.bet);render()};
 $('#dealBtn').onclick=startRound;
+$('#fbBtn').onclick=()=>{if(G.phase!=='busy')feedback();else msg('Finish dealing first, then send feedback.','',1600)};
 const setSpeed=v=>{S.speed=Math.min(10,Math.max(1,v));save('bjt-settings',S);render();msg('Speed '+S.speed+(S.speed<LV[P.lvl-1].speed?` — below level ${P.lvl} pace (${LV[P.lvl-1].speed}), count checks won't count toward leveling`:''),'',1800)};
 $('#spdDn').onclick=()=>setSpeed(S.speed-1);$('#spdUp').onclick=()=>setSpeed(S.speed+1);
 $('#lvChip').onclick=()=>{if(G.phase!=='busy')report()};

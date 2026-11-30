@@ -1,9 +1,18 @@
 {
-  // Static-assets Worker: deploys to https://shoe-trainer.workbench-co.workers.dev
+  // Deploys to https://shoe-trainer.workbench-co.workers.dev
   "name": "shoe-trainer",
+  "main": "src/index.js",
   "compatibility_date": "2026-11-01",
   "assets": {
     "directory": "./public",
-    "not_found_handling": "single-page-application"
-  }
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "shoe-trainer-feedback",
+      "database_id": "8a7421ea-fbcd-464f-98f1-3e8672a89665"
+    }
+  ]
 }

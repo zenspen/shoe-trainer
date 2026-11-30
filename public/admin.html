@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Shoe Trainer Feedback</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,700&family=Playfair+Display:ital,wght@1,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2e21;--card:#10291f;--ink:#f3efe3;--mute:#a9c7b8;--gold:#e8c66a;--bad:#ff7b7b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "DM Sans",system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px 40px}
+main{max-width:720px;margin:0 auto}
+h1{font:italic 600 32px/1.1 "Playfair Display",Georgia,serif;margin:8px 0 4px}
+p{color:var(--mute);margin:0 0 16px}
+form{display:flex;gap:8px;margin-bottom:16px}
+input{flex:1;font:16px inherit;font-family:inherit;color:var(--ink);background:#0006;border:1px solid #ffffff22;border-radius:12px;padding:12px}
+button{font:600 15px "DM Sans",sans-serif;height:46px;padding:0 16px;border:0;border-radius:12px;background:var(--gold);color:#1b1405}
+button.ghost{background:#ffffff14;color:var(--ink)}
+.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.sum div{background:var(--card);border-radius:14px;padding:10px}
+.sum b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.sum span{font-size:12px;color:var(--mute)}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+.filters button{height:36px;font-size:13px;background:#ffffff14;color:var(--ink)}
+.filters button.on{background:var(--ink);color:var(--bg)}
+article{background:var(--card);border-radius:16px;padding:14px;margin-bottom:10px}
+.meta{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute);flex-wrap:wrap}
+.tag{color:var(--gold);font-weight:700}
+.msg{white-space:pre-wrap;margin:8px 0;overflow-wrap:anywhere}
+small{color:var(--mute);font-size:12px;overflow-wrap:anywhere;display:block}
+.err{color:var(--bad)}
+@media(max-width:480px){.sum{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Player feedback</h1>
+  <p>Everything sent from the Feedback button in Shoe Trainer.</p>
+  <form id="f"><input id="key" type="password" placeholder="Admin key" autocomplete="current-password"><button>Load</button></form>
+  <div id="out"></div>
+</main>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let items=[],filter='All';
+try{$('#key').value=localStorage.getItem('bjt-admin')||''}catch(e){}
+function show(){
+  const kinds=['All',...new Set(items.map(i=>i.kind||'Other'))];
+  const rated=items.filter(i=>i.rating),avg=rated.length?(rated.reduce((a,i)=>a+i.rating,0)/rated.length).toFixed(1):'—';
+  const people=new Set(items.map(i=>(i.name||'').toLowerCase()).filter(Boolean)).size;
+  const list=items.filter(i=>filter==='All'||(i.kind||'Other')===filter);
+  $('#out').innerHTML=`<div class="sum"><div><b>${items.length}</b><span>notes</span></div><div><b>${people}</b><span>named people</span></div><div><b>${avg}</b><span>avg rating</span></div><div><b>${items.filter(i=>i.kind==='Bug').length}</b><span>bugs</span></div></div>
+    <div class="filters">${kinds.map(k=>`<button data-k="${esc(k)}" class="${k===filter?'on':''}">${esc(k)}</button>`).join('')}<button class="ghost" id="copy">Copy all as text</button></div>
+    ${list.length?list.map(i=>`<article><div class="meta"><span><span class="tag">${esc(i.kind||'Other')}</span> · ${esc(i.name||'Anonymous')}${i.rating?' · '+'★'.repeat(i.rating):''}</span><span>${esc(new Date(i.created_at.replace(' ','T')+'Z').toLocaleString())}</span></div>
+      <div class="msg">${esc(i.message)}</div><small>Level ${esc(i.level??'?')} · ${esc(i.settings||'')}</small></article>`).join(''):'<p>No feedback yet.</p>'}`;
+  for(const b of document.querySelectorAll('[data-k]'))b.onclick=()=>{filter=b.dataset.k;show()};
+  $('#copy').onclick=async()=>{const t=list.map(i=>`[${i.kind||'Other'}] ${i.name||'Anonymous'}${i.rating?' ('+i.rating+'/5)':''} — ${i.created_at}\n${i.message}`).join('\n\n');
+    try{await navigator.clipboard.writeText(t);$('#copy').textContent='Copied'}catch(e){$('#copy').textContent='Copy failed'}};
+}
+$('#f').onsubmit=async e=>{e.preventDefault();const key=$('#key').value.trim();$('#out').innerHTML='<p>Loading…</p>';
+  try{const r=await fetch('/api/feedback',{headers:{'x-admin-key':key},cache:'no-store'});const d=await r.json();
+    if(!r.ok)throw new Error(d.error||'Error');try{localStorage.setItem('bjt-admin',key)}catch(e){}items=d.items;show()}
+  catch(err){$('#out').innerHTML=`<p class="err">${esc(err.message)}</p>`}};
+if($('#key').value)$('#f').requestSubmit();
+}
+</script>
+</body>
+</html>

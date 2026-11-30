@@ -29,3 +29,8 @@ gh repo create shoe-trainer --private --source=. --push
 ```
 
 Everything lives in `public/index.html` (no build step).
+
+## Feedback
+- In-app Feedback button (speech bubble, top right; also in Stats) posts to `/api/feedback`.
+- Stored in the D1 database `shoe-trainer-feedback` (binding `DB`), handled by `src/index.js`.
+- Read it at `/admin.html` with the admin key (stored in the D1 `config` table, key `admin_key`).
