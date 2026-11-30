@@ -580,15 +580,16 @@ function drill(){
       $('#sheet').innerHTML=`<div class="dbar"><span>Card <b>${i}</b> / ${deck.length}</span><span><b id="drT">${fmtT(elapsed())}</b></span></div>
         <button class="dz" id="drTap" aria-label="Flip next cards">${O.show?`<span class="live">RC ${sgn(rc)}</span>`:''}
           <div class="cards">${cur.map(c=>{const red=c.s==='♥'||c.s==='♦';return `<div class="card ${red?'red':''} deal"><span class="ix">${c.r}<i>${c.s}</i></span><span class="pip">${c.s}</span></div>`}).join('')}</div>
-          <span class="tap">${i?'Tap to flip':'Tap to start'}</span></button>
+          <span class="tap">${!i?'Tap to start':i>=deck.length?'Tap when you\'ve got the count':'Tap to flip'}</span></button>
         <div class="btns"><button class="ab" id="drQuit">Quit</button><button class="ab" id="drRestart">Restart</button></div>`;
       $('#drTap').onclick=flip;$('#drQuit').onclick=()=>{clearInterval(tick);setupScreen()};$('#drRestart').onclick=()=>{clearInterval(tick);run()}}
     let wait=false;
-    function flip(){if(wait||i>=deck.length)return;
+    function flip(){if(wait)return;
+      if(i>=deck.length){wait=true;pauseAt=performance.now();clearInterval(tick);return ask(true)}
+      if(spots.has(f)){spots.delete(f);wait=true;pauseAt=performance.now();return ask(false)}
       if(!t0){t0=performance.now();tick=setInterval(()=>{const e=$('#drT');if(e)e.textContent=fmtT(elapsed())},100)}
       cur=deck.slice(i,i+O.per);i+=cur.length;f++;for(const c of cur)rc+=hilo(c.r);view();
-      if(i>=deck.length){wait=true;pauseAt=performance.now();clearInterval(tick);setTimeout(()=>ask(true),350)}
-      else if(spots.has(f)){spots.delete(f);wait=true;pauseAt=performance.now();setTimeout(()=>ask(false),350)}}
+}
     function ask(final){let g=0;
       const draw_=()=>{$('#sheet').innerHTML=`<h2>${final?'Deck done':'Surprise check'}</h2><p>${final?(O.myst?'One card is still hidden. What\'s the running count?':'What\'s the final running count?'):`Card ${i} of ${deck.length}. Clock is paused. What's the count?`}</p>
         <div class="stepper"><button data-d="-1" aria-label="Minus one">−</button><output>${sgn(g)}</output><button data-d="1" aria-label="Plus one">+</button></div>
