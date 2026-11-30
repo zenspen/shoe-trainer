@@ -4,7 +4,9 @@ A phone-first web app for practicing Hi-Lo card counting and basic strategy. Fak
 
 ## Features
 - 1–8 deck shoes with a cut card (65/75/85% penetration) and a shoe meter
-- Play 1 or 2 hands, with 0–3 bots at the table (bots play perfect basic strategy)
+- Play 1 or 2 hands, with 0–3 bots at the table; bot skill 0 (perfect book) to 5 (disaster), or Mix
+- Deal speed 1–10, adjustable mid-hand from the table
+- 10-level ladder (Rookie → Legend): level up with exact count-check streaks at the level's speed plus strategy accuracy; level-ups can auto-bump speed, decks and bots
 - Hi-Lo running count kept in the background — tap **Peek at count** to see running + true count (peeks are tracked)
 - Count checks every 5/10/20 hands: enter your running count and true count, get scored
 - Every decision graded against basic strategy for the table rules; **Hint** shows the book play (hinted decisions aren't graded)

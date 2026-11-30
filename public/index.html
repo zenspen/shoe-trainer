@@ -35,6 +35,16 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .pill.on{background:var(--gold);color:#1b1405;border-color:transparent}
 .hb{height:40px;padding:0 12px;border-radius:12px;background:#ffffff12;font-size:14px;font-weight:600}
 .shoe{display:flex;align-items:center;gap:8px;padding:0 12px 8px;font-size:12px;color:var(--mute)}
+.lv{height:30px;padding:0 9px;border-radius:15px;background:var(--gold);color:#1b1405;font-weight:700;font-size:12px;white-space:nowrap}
+.spd{display:flex;align-items:center;background:#ffffff12;border-radius:15px;height:30px;font-size:12px;font-weight:600;color:var(--ink);white-space:nowrap}
+.spd button{width:34px;height:30px;font-size:18px;font-weight:700;line-height:1}
+.range{width:150px;accent-color:var(--gold)}
+.lvcard{background:linear-gradient(135deg,#e8c66a22,#ffffff08);border:1px solid #e8c66a55;border-radius:16px;padding:14px;margin:12px 0}
+.lvcard .big{font:italic 600 24px/1.1 "Playfair Display",Georgia,serif;color:var(--gold)}
+.req{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:6px 0;border-top:1px solid #ffffff12}
+.req b{white-space:nowrap}.req .ok{color:var(--good)}
+.ladder{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:3px;margin:10px 0 4px}
+.ladder i{height:6px;border-radius:3px;background:#ffffff1a}.ladder i.on{background:var(--gold)}
 .meter{flex:1;height:6px;border-radius:3px;background:#ffffff1a;position:relative;overflow:visible}
 .meter i{position:absolute;inset:0 auto 0 0;background:var(--mute);border-radius:3px;transition:width .3s}
 .meter b{position:absolute;top:-4px;width:3px;height:14px;background:var(--red);border-radius:1px}
@@ -136,7 +146,7 @@ h3{font-size:15px;margin:16px 0 6px}
     <button id="statsBtn" class="hb">Stats</button>
     <button id="setupBtn" class="hb">Setup</button>
   </header>
-  <div class="shoe"><span id="shoeTxt">2 decks</span><div class="meter"><i id="meterFill"></i><b id="cutMark"></b></div><span id="roundTxt">Hand 0</span></div>
+  <div class="shoe"><span id="shoeTxt">2 decks</span><div class="meter"><i id="meterFill"></i><b id="cutMark"></b></div><button id="lvChip" class="lv">Lv 1</button><div class="spd"><button id="spdDn" aria-label="Slower">−</button><span id="spdTxt">Speed 3</span><button id="spdUp" aria-label="Faster">+</button></div></div>
   <main class="felt">
     <section class="dealer">
       <div class="slbl">Dealer <span id="dTot"></span></div>
@@ -186,10 +196,26 @@ h3{font-size:15px;margin:16px 0 6px}
 const $=s=>document.querySelector(s);
 const SUITS=['♠','♥','♦','♣'],RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
 const NAMES={H:'Hit',S:'Stand',D:'Double',P:'Split',R:'Surrender'};
-const DEF={decks:2,bots:1,hands:1,h17:false,das:true,surr:false,bj:1.5,pen:.75,check:10,dev:false,fb:true,speed:1,start:1000,totals:true};
+const DEF={decks:2,bots:1,hands:1,h17:false,das:true,surr:false,bj:1.5,pen:.75,check:10,dev:false,fb:true,speed:3,start:1000,totals:true,skill:1,auto:true,ver:2};
 function load(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-let S={...DEF,...load('bjt-settings',{})};
+let S={...DEF,...load('bjt-settings',{})};if(S.ver!==2){S.speed=3;S.ver=2;S.skill=S.skill??1}
+// speed 1 (slow, learning) → 10 (casino-fast): ms per card dealt
+const SPD=[1600,1250,1000,800,650,520,420,330,250,180];
+// level ladder: table preset + what it takes to graduate
+const LV=[
+ {n:'Rookie',speed:2,decks:2,bots:1,skill:1,streak:2,acc:.85},
+ {n:'Regular',speed:3,decks:2,bots:1,skill:1,streak:2,acc:.88},
+ {n:'Grinder',speed:4,decks:2,bots:2,skill:2,streak:3,acc:.9},
+ {n:'Counter',speed:5,decks:3,bots:2,skill:2,streak:3,acc:.9},
+ {n:'Sharp',speed:6,decks:4,bots:2,skill:2,streak:3,acc:.92},
+ {n:'Advantage player',speed:7,decks:4,bots:3,skill:2,streak:4,acc:.93},
+ {n:'Shoe reader',speed:8,decks:6,bots:3,skill:3,streak:4,acc:.95},
+ {n:'Pit boss problem',speed:9,decks:6,bots:3,skill:3,streak:4,acc:.95},
+ {n:'Backed off',speed:10,decks:8,bots:3,skill:3,streak:5,acc:.96},
+ {n:'Legend',speed:10,decks:8,bots:3,skill:4,streak:0,acc:0}];
+const MIN_DEC=25;
+let P={lvl:1,streak:0,g:0,c:0,...load('bjt-prog',{})};
 
 /*ENGINE*/
 const val=r=>r==='A'?11:(r==='10'||r==='J'||r==='Q'||r==='K')?10:+r;
@@ -246,7 +272,7 @@ function book(cards,u,o,R){
 const fmt=n=>{const a=Math.abs(Math.round(n*100)/100);return (n<0?'−$':'$')+a.toLocaleString('en-US',a%1?{minimumFractionDigits:2,maximumFractionDigits:2}:{maximumFractionDigits:0})};
 const sgn=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const D=()=>[650,420,220][S.speed];
+const D=()=>SPD[Math.min(10,Math.max(1,S.speed))-1];
 
 let G={shoe:[],pos:0,cut:0,rc:0,cid:0,seats:[],dealer:[],phase:'bet',bank:+load('bjt-bank',S.start),bet:+load('bjt-bet',25),checkDue:false,hinted:false,resolve:null,o:null,b:null,ins:0};
 let X; // session stats
@@ -263,7 +289,18 @@ const decksLeft=()=>Math.max(.5,Math.round((G.shoe.length-G.pos)/52*2)/2);
 const TC=()=>G.rc/decksLeft();
 const isBJ=h=>h.cards.length===2&&!h.split&&total(h.cards).t===21;
 const mkHand=bet=>({cards:[],bet,done:false,split:false,aces:false,dbl:false,surr:false,bust:false,res:'',rc:''});
-function buildSeats(){const bots=[...Array(S.bots)].map((_,i)=>({kind:'bot',name:'Bot '+(i+1)}));
+let botSkills=[];
+function rollBots(){botSkills=[...Array(3)].map(()=>S.skill>=0?S.skill:Math.floor(Math.random()*5))}
+const ERR=[0,.05,.12,.22,.33,.5];
+function botChoice(h,uv,o,sk){const b=book(h.cards,uv,{...o,dev:false},S).a;if(!sk||Math.random()>=ERR[sk])return b;
+  const{t,soft}=total(h.cards),pair10=o.canP&&val(h.cards[0].r)===10&&val(h.cards[1].r)===10;
+  if(pair10&&sk>=4)return 'P';
+  if(b==='H')return (t>=12&&!soft)?'S':(o.canD&&Math.random()<.3?'D':'S');
+  if(b==='S'){if(t>=17&&!soft&&sk<4)return 'S';return t<=11?'S':'H'}
+  if(b==='D')return Math.random()<.6?'H':'S';
+  if(b==='P')return t>=12?'S':'H';
+  return 'H'}
+function buildSeats(){const bots=[...Array(S.bots)].map((_,i)=>({kind:'bot',name:'Bot '+(i+1),skill:botSkills[i]??0}));
   const you=[...Array(S.hands)].map((_,i)=>({kind:'you',name:S.hands>1?'You '+(i+1):'You'}));
   const l=Math.ceil(bots.length/2);return[...bots.slice(0,l),...you,...bots.slice(l)].map(s=>({...s,hands:[]}))}
 
@@ -276,7 +313,7 @@ function totTxt(cards){const vis=cards.filter(c=>c.up);if(!vis.length||!S.totals
 function render(){
   $('#bank').textContent=fmt(G.bank);
   const left=G.shoe.length-G.pos;$('#meterFill').style.width=(left/G.shoe.length*100)+'%';$('#cutMark').style.left=((1-S.pen)*100)+'%';
-  $('#shoeTxt').textContent=decksLeft()+' of '+S.decks+' decks';$('#roundTxt').textContent='Hand '+X.rounds;
+  $('#shoeTxt').textContent=decksLeft()+'/'+S.decks+' decks';$('#lvChip').textContent='Lv '+P.lvl;$('#spdTxt').textContent='Speed '+S.speed;
   $('#dealer').innerHTML=G.dealer.map(cardHTML).join('');
   const dt=totTxt(G.dealer);$('#dTot').innerHTML=dt?`<span class="tot">${dt}</span>`:'';
   const n=Math.max(1,G.seats.length||S.bots+S.hands),W=$('#seats').clientWidth||360;
@@ -287,7 +324,7 @@ function render(){
     return `<div class="seat ${s.kind} ${turn?'turn':''}"><div class="hands">${s.hands.map((h,i)=>{
       const act=turn&&G.act.i===i&&s.kind==='you'&&G.phase==='play';const tt=totTxt(h.cards);
       const rc=h.res?`<div class="res ${h.rc}">${h.res}</div>`:'';
-      return `<div class="hand ${act?'act':''} ${s.hands.length>1?'small':''}">${rc}<div class="cards">${h.cards.map(cardHTML).join('')}</div><div class="bet"><span class="chip"></span>${fmt(h.bet)}${tt?` <span class="tot">${tt}</span>`:''}</div></div>`}).join('')}</div><div class="name">${s.name}</div></div>`}).join('');
+      return `<div class="hand ${act?'act':''} ${s.hands.length>1?'small':''}">${rc}<div class="cards">${h.cards.map(cardHTML).join('')}</div><div class="bet"><span class="chip"></span>${fmt(h.bet)}${tt?` <span class="tot">${tt}</span>`:''}</div></div>`}).join('')}</div><div class="name">${s.name}${s.kind==='bot'?` <small style="opacity:.7">· ${s.skill===0?'book':'lvl '+s.skill}</small>`:''}</div></div>`}).join('');
   const p=G.phase;$('#actBar').hidden=p!=='play';$('#insBar').hidden=p!=='insure';$('#betBar').hidden=!(p==='bet'||p==='done');
   if(p==='play'&&G.o){for(const b of document.querySelectorAll('#actBar [data-a]')){const a=b.dataset.a;b.disabled=!(a==='H'||a==='S'||(a==='D'&&G.o.canD)||(a==='P'&&G.o.canP)||(a==='R'&&G.o.canR))}}
   $('#betAmt').textContent=fmt(G.bet)+(S.hands>1?' × '+S.hands:'');
@@ -302,6 +339,7 @@ async function startRound(){
   const need=G.bet*S.hands;if(G.bank<need){msg('Not enough chips. Lower the bet or start a new session in Stats.','bad',3000);return}
   G.phase='busy';G.seats=[];G.dealer=[];G.act=null;render();
   if(G.checkDue){G.checkDue=false;await countCheck()}
+  if(G.newShoe){G.newShoe=false;G.shoe=[]}
   if(G.pos>=G.cut||G.shoe.length===0){msg('Shuffling a fresh shoe — running count resets to 0','',1600);newShoe();X.shoes++;render();await sleep(1100)}
   msg('');G.ins=0;
   G.seats=buildSeats();
@@ -339,7 +377,29 @@ function endRound(){
   msg((m&&m.startsWith('Dealer has')?m+' · ':'')+(net>0?'You won '+fmt(net):net<0?'You lost '+fmt(-net):'Push — even'),net>0?'good':net<0?'bad':'');
   if(S.check&&X.rounds%S.check===0)G.checkDue=true;
   save('bjt-bank',G.bank);save('bjt-session',X);render();
+  maybeLevelUp();
 }
+function saveP(){save('bjt-prog',P)}
+function ready(){const L=LV[P.lvl-1];return P.lvl<10&&P.streak>=L.streak&&P.g>=MIN_DEC&&P.c/P.g>=L.acc}
+function maybeLevelUp(){if(!ready())return Promise.resolve();
+  P.lvl++;P.streak=0;P.g=0;P.c=0;saveP();const L=LV[P.lvl-1];
+  if(S.auto){S={...S,speed:Math.max(S.speed,L.speed),decks:L.decks,bots:Math.min(L.bots,5-S.hands),skill:L.skill};save('bjt-settings',S);G.newShoe=true;rollBots()}
+  render();
+  return new Promise(done=>{$('#sheet').innerHTML=`<h2>Level ${P.lvl}: ${L.n}</h2>
+    <div class="ladder">${LV.map((_,i)=>`<i class="${i<P.lvl?'on':''}"></i>`).join('')}</div>
+    <p>${P.lvl===10?'Top of the ladder. Every count exact at full speed, by the book.':`You kept the count and played the book at pace. ${S.auto?`New table: speed ${S.speed}, ${S.decks} decks, ${S.bots} bot${S.bots===1?'':'s'} at skill ${S.skill}. Fresh shoe next hand.`:'Table settings unchanged (auto-adjust is off in Setup).'}`}</p>
+    ${P.lvl<10?`<p>To reach level ${P.lvl+1}: ${L.streak} exact count checks in a row at speed ${L.speed}+ (no peeking), and ${Math.round(L.acc*100)}% by the book over ${MIN_DEC}+ decisions.</p>`:''}
+    <div class="btns" style="grid-template-columns:1fr"><button class="ab big" id="luOk">Let's go</button></div>`;
+    $('#luOk').onclick=()=>{close();done()};open()})}
+function levelCard(){const L=LV[P.lvl-1],acc=P.g?Math.round(P.c/P.g*100):0;
+  if(P.lvl>=10)return `<div class="lvcard"><span class="lbl">Level 10</span><div class="big">Legend</div><div class="ladder">${LV.map(()=>'<i class="on"></i>').join('')}</div><p style="margin:0">Maxed out. Keep it sharp.</p></div>`;
+  const sOk=P.streak>=L.streak,aOk=P.g>=MIN_DEC&&P.c/P.g>=L.acc,pace=S.speed>=L.speed;
+  return `<div class="lvcard"><span class="lbl">Level ${P.lvl} of 10</span><div class="big">${L.n}</div>
+    <div class="ladder">${LV.map((_,i)=>`<i class="${i<P.lvl?'on':''}"></i>`).join('')}</div>
+    <div class="req"><span>Exact count checks in a row${pace?'':` <em style="color:var(--bad);font-style:normal">(needs speed ${L.speed}+)</em>`}</span><b class="${sOk?'ok':''}">${P.streak} / ${L.streak}</b></div>
+    <div class="req"><span>By the book (${MIN_DEC}+ decisions)</span><b class="${aOk?'ok':''}">${P.g?acc+'%':'—'} of ${P.g} · need ${Math.round(L.acc*100)}%</b></div>
+    ${S.check?'':'<div class="req"><span style="color:var(--bad)">Count checks are off — turn them on in Setup to level up</span></div>'}
+    <button class="ab" id="lvReset" style="height:36px;margin-top:8px;padding:0 12px;font-size:13px">Reset level progress</button></div>`}
 async function insurance(){
   const cost=G.seats.filter(s=>s.kind==='you').reduce((a,s)=>a+s.hands[0].bet/2,0);
   G.phase='insure';$('#insCost').textContent=fmt(cost);$('#insYes').disabled=G.bank<cost;render();
@@ -360,7 +420,7 @@ async function playHand(s,i){const h=s.hands[i],uv=val(G.dealer[0].r);
   while(!h.done){
     const t=total(h.cards).t;if(t>21){h.bust=true;h.done=true;break}if(t===21||h.aces){h.done=true;break}
     const o=opts(s,h);let a;
-    if(s.kind==='bot'){a=book(h.cards,uv,{...o,dev:false},S).a;await sleep(D()*1.1)}
+    if(s.kind==='bot'){a=botChoice(h,uv,o,s.skill);await sleep(D()*1.1)}
     else{const b=book(h.cards,uv,{...o,tc:TC(),dev:S.dev},S);G.o=o;G.b={...b,lbl:label(h.cards),uv,tc:TC()};G.phase='play';G.hinted=false;render();
       a=await new Promise(r=>{G.resolve=r});G.phase='busy';grade(a);}
     await act(s,i,a);render();
@@ -375,7 +435,7 @@ async function act(s,i,a){const h=s.hands[i],you=s.kind==='you';
     if(c.r==='A'){nh.aces=h.aces=true}s.hands.splice(i+1,0,nh);render();await sleep(D()*.6);h.cards.push(draw());if(h.aces)h.done=true}
   if(total(h.cards).t>21){h.bust=true;h.done=true}}
 function grade(a){const b=G.b,ok=a===b.a;
-  if(G.hinted)X.hinted++;else{X.graded++;if(ok)X.correct++;else X.mistakes.push({h:b.lbl,up:upName(b.uv),you:NAMES[a],bk:NAMES[b.a],dev:b.dev,tc:Math.round(b.tc*10)/10})}
+  if(G.hinted)X.hinted++;else{X.graded++;P.g++;if(ok){X.correct++;P.c++}else X.mistakes.push({h:b.lbl,up:upName(b.uv),you:NAMES[a],bk:NAMES[b.a],dev:b.dev,tc:Math.round(b.tc*10)/10});saveP()}
   if(S.fb||G.hinted)msg(ok?`✓ ${NAMES[a]}${b.dev?' — nice index play ('+b.dev+')':''}`:`✗ Book: ${NAMES[b.a]} on ${b.lbl} vs ${upName(b.uv)}${b.dev?' ('+b.dev+')':''}`,ok?'good':'bad',2200);
   G.hinted=false;save('bjt-session',X)}
 async function dealerPlay(){const live=G.seats.some(s=>s.hands.some(h=>!h.bust&&!h.surr&&!isBJ(h)));
@@ -386,7 +446,7 @@ async function dealerPlay(){const live=G.seats.some(s=>s.hands.some(h=>!h.bust&&
 /* ---------- count peek + checks ---------- */
 let peekT;
 $('#countPill').onclick=()=>{const p=$('#countPill');if(p.classList.contains('on')){hidePeek();return}
-  X.peeks++;save('bjt-session',X);const tc=TC();
+  X.peeks++;save('bjt-session',X);const tc=TC();if(P.streak){P.streak=0;saveP();setTimeout(()=>msg('Peeking reset your count streak','bad',1800),50)}
   p.textContent=`RC ${sgn(G.rc)} · TC ${sgn(Math.round(tc*10)/10)}`;p.classList.add('on');clearTimeout(peekT);peekT=setTimeout(hidePeek,2600)};
 function hidePeek(){const p=$('#countPill');p.classList.remove('on');p.textContent='Peek at count'}
 function countCheck(){return new Promise(done=>{let rc=0,tc=0;
@@ -398,12 +458,14 @@ function countCheck(){return new Promise(done=>{let rc=0,tc=0;
     for(const b of document.querySelectorAll('#sheet [data-s]'))b.onclick=()=>{if(b.dataset.s==='rc')rc+=+b.dataset.d;else tc+=+b.dataset.d;draw_()};
     $('#ccSkip').onclick=()=>{close();done()};
     $('#ccGo').onclick=()=>{const atc=Math.trunc(TC());X.checks.push({g:rc,a:G.rc,tg:tc,ta:atc,r:X.rounds});save('bjt-session',X);
+      const L=LV[P.lvl-1],counts=S.speed>=L.speed,lvNote=P.lvl>=10?'':counts?(rc===G.rc?`Streak ${P.streak+1}/${L.streak} toward level ${P.lvl+1}`:'Streak reset'):`Speed ${S.speed} is below level pace (${L.speed}) — this check doesn't count toward leveling`;
+      if(counts&&P.lvl<10){P.streak=rc===G.rc?P.streak+1:0;saveP()}
       const ok=rc===G.rc,tok=Math.abs(tc-atc)<=0;
       $('#sheet').innerHTML=`<h2>${ok?'Nailed it':'Off by '+Math.abs(rc-G.rc)}</h2>
         <div class="result"><span>Running count</span><b class="${ok?'':''}" style="color:${ok?'var(--good)':'var(--bad)'}">${sgn(G.rc)}</b><span>you said ${sgn(rc)}</span></div>
         <div class="result"><span>True count (${sgn(G.rc)} ÷ ${decksLeft()} decks, rounded down)</span><b style="color:${tok?'var(--good)':'var(--bad)'}">${sgn(atc)}</b><span>you said ${sgn(tc)} · exact ${sgn(Math.round(TC()*10)/10)}</span></div>
-        <div class="btns" style="grid-template-columns:1fr"><button class="ab big" id="ccOk">Keep dealing</button></div>`;
-      $('#ccOk').onclick=()=>{close();done()}};};
+        ${lvNote?`<p style="text-align:center">${lvNote}</p>`:''}<div class="btns" style="grid-template-columns:1fr"><button class="ab big" id="ccOk">Keep dealing</button></div>`;
+      $('#ccOk').onclick=async()=>{close();await maybeLevelUp();done()}};};
   open();draw_()})}
 
 /* ---------- modals ---------- */
@@ -417,7 +479,9 @@ const SET=[['decks','Decks in the shoe',[[1,'1'],[2,'2'],[3,'3'],[4,'4'],[6,'6']
   ['dev','Count deviations',[[false,'Off'],[true,'On']],'Grades Illustrious 18 index plays + insurance at TC ≥ +3'],
   ['fb','Instant feedback',[[true,'On'],[false,'Off']],'Show right/wrong after every decision'],
   ['totals','Show hand totals',[[true,'On'],[false,'Off']]],
-  ['speed','Deal speed',[[0,'Slow'],[1,'Normal'],[2,'Fast']]],
+  ['speed','Deal speed','range','1 = slow learning pace · 10 = casino fast'],
+  ['skill','Bot skill',[[0,'0'],[1,'1'],[2,'2'],[3,'3'],[4,'4'],[5,'5'],[-1,'Mix']],'0 plays perfect book · 2 is a typical player · 5 is a disaster'],
+  ['auto','Level-ups change the table',[[true,'On'],[false,'Off']],'Bumps speed, decks and bots when you level up'],
   ['h17','Dealer soft 17',[[false,'Stands'],[true,'Hits']]],
   ['das','Double after split',[[true,'Yes'],[false,'No']]],
   ['surr','Late surrender',[[false,'No'],[true,'Yes']]],
@@ -426,12 +490,13 @@ const SET=[['decks','Decks in the shoe',[[1,'1'],[2,'2'],[3,'3'],[4,'4'],[6,'6']
   ['start','Starting bankroll',[[500,'$500'],[1000,'$1k'],[5000,'$5k']]]];
 function setup(){let T={...S};
   const draw_=()=>{$('#sheet').innerHTML=`<h2>Table setup</h2><p>Changing these starts a fresh shoe. Hi-Lo count: 2–6 are +1, 7–9 are 0, 10s and Aces are −1.</p>
-    ${SET.map(([k,l,os,sub])=>`<div class="opt"><span>${l}${sub?`<small>${sub}</small>`:''}</span><div class="seg">${os.map(([v,t])=>`<button data-k="${k}" data-v='${JSON.stringify(v)}' class="${T[k]===v?'on':''}">${t}</button>`).join('')}</div></div>`).join('')}
+    ${SET.map(([k,l,os,sub])=>`<div class="opt" ${os==='range'||k==='skill'?'style="flex-wrap:wrap"':''}><span>${l}${os==='range'?` <b id="spdVal">${T.speed}</b>`:''}${sub?`<small>${sub}</small>`:''}</span>${os==='range'?`<input type="range" class="range" id="spdRange" min="1" max="10" step="1" value="${T.speed}">`:`<div class="seg">${os.map(([v,t])=>`<button data-k="${k}" data-v='${JSON.stringify(v)}' class="${T[k]===v?'on':''}">${t}</button>`).join('')}</div>`}</div>`).join('')}
     <div class="btns"><button class="ab" id="stCancel">Cancel</button><button class="ab big" id="stGo">Apply &amp; shuffle</button></div>
     <h3>Basic strategy chart (hard totals)</h3><div class="legend">For your current rules. H hit · S stand · D double · P split · R surrender</div>${chart(T)}`;
     for(const b of document.querySelectorAll('#sheet [data-k]'))b.onclick=()=>{T[b.dataset.k]=JSON.parse(b.dataset.v);if(T.hands+T.bots>5)T.bots=5-T.hands;draw_()};
+    $('#spdRange').oninput=e=>{T.speed=+e.target.value;$('#spdVal').textContent=T.speed};
     $('#stCancel').onclick=close;
-    $('#stGo').onclick=()=>{const startChanged=T.start!==S.start;S=T;save('bjt-settings',S);newShoe();G.seats=[];G.dealer=[];G.phase='bet';G.checkDue=false;
+    $('#stGo').onclick=()=>{const startChanged=T.start!==S.start;S=T;save('bjt-settings',S);newShoe();rollBots();G.seats=[];G.dealer=[];G.phase='bet';G.checkDue=false;
       if(startChanged)newSession(true);close();save('bjt-bank',G.bank);render();msg('Fresh '+S.decks+'-deck shoe. Count starts at 0.','',2000)}};
   open();draw_()}
 function chart(R){const ups=[2,3,4,5,6,7,8,9,10,11],mk=(r,s)=>({r,s:'♠'});
@@ -448,6 +513,7 @@ function report(){const acc=X.graded?Math.round(X.correct/X.graded*100):null;
   const avg=ch.length?(ch.reduce((a,c)=>a+Math.abs(c.g-c.a),0)/ch.length).toFixed(1):'—';
   const net=G.bank-X.startBank,cAcc=ch.length?Math.round(exact/ch.length*100):null;
   $('#sheet').innerHTML=`<h2>Session report</h2><p>${X.rounds} hands · ${X.shoes} shoe${X.shoes>1?'s':''} · ${S.decks} decks</p>
+    ${levelCard()}
     <div class="stats">
       <div class="stat hero"><span>Strategy accuracy</span><b>${acc==null?'—':acc+'%'}</b><span>${X.correct} of ${X.graded} decisions by the book${X.hinted?` · ${X.hinted} hinted (not graded)`:''}</span><div class="barrow"><i style="width:${acc||0}%"></i></div></div>
       <div class="stat hero"><span>Count accuracy (running count, exact)</span><b>${cAcc==null?'—':cAcc+'%'}</b><span>${ch.length?`${exact} of ${ch.length} checks exact · ${near} within ±1 · true count right ${tcOk}/${ch.length}`:'No count checks yet — turn them on in Setup'}</span><div class="barrow"><i style="width:${cAcc||0}%"></i></div></div>
@@ -460,6 +526,7 @@ function report(){const acc=X.graded?Math.round(X.correct/X.graded*100):null;
     ${X.mistakes.length?`<h3>Recent misplays</h3><div class="list">${X.mistakes.slice(-15).reverse().map(m=>`<div><span>${m.h} vs ${m.up}${m.dev?` <small style="color:var(--mute)">(TC ${sgn(m.tc)})</small>`:''}</span><span>You: <em>${m.you}</em> · Book: <b>${m.bk}</b></span></div>`).join('')}</div>`:''}
     <div class="btns"><button class="ab" id="rpNew">New session</button><button class="ab big" id="rpOk">Keep playing</button></div>`;
   $('#rpOk').onclick=close;
+  $('#lvReset')&&($('#lvReset').onclick=()=>{P={lvl:1,streak:0,g:0,c:0};saveP();report();render()});
   $('#rpNew').onclick=()=>{newSession(true);save('bjt-bank',G.bank);newShoe();G.seats=[];G.dealer=[];G.phase='bet';close();render();msg('New session · fresh shoe','',1800)};
   open()}
 
@@ -472,11 +539,14 @@ for(const c of document.querySelectorAll('[data-c]'))c.onclick=()=>{if(G.phase!=
   G.bet=G.bet===G._lastClear?v:G.bet+v;G._lastClear=null;if(G.bet*S.hands>G.bank)G.bet=Math.max(5,Math.floor(G.bank/S.hands/5)*5);save('bjt-bet',G.bet);render()};
 $('#clearBet').onclick=()=>{G.bet=5;G._lastClear=5;save('bjt-bet',G.bet);render()};
 $('#dealBtn').onclick=startRound;
+const setSpeed=v=>{S.speed=Math.min(10,Math.max(1,v));save('bjt-settings',S);render();msg('Speed '+S.speed+(S.speed<LV[P.lvl-1].speed?` — below level ${P.lvl} pace (${LV[P.lvl-1].speed}), count checks won't count toward leveling`:''),'',1800)};
+$('#spdDn').onclick=()=>setSpeed(S.speed-1);$('#spdUp').onclick=()=>setSpeed(S.speed+1);
+$('#lvChip').onclick=()=>{if(G.phase!=='busy')report()};
 $('#statsBtn').onclick=()=>{if(G.phase==='bet'||G.phase==='done'||G.phase==='play'||G.phase==='insure')report()};
 $('#setupBtn').onclick=()=>{if(G.phase==='bet'||G.phase==='done')setup();else msg('Finish this hand first, then open Setup.','',1800)};
 addEventListener('resize',render);
 
-newShoe();render();
+rollBots();newShoe();render();
 msg(X.rounds?'Welcome back. Fresh shoe — count starts at 0.':'Place a bet and tap Deal. The count runs quietly in the background.','',4000);
 try{if('serviceWorker' in navigator&&window.top===window&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 }
