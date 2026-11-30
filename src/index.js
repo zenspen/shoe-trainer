@@ -28,6 +28,66 @@ export default {
       }
       return json({ error: 'Method not allowed' }, 405);
     }
+    if (url.pathname === '/api/leaderboard' && req.method === 'GET') {
+      const { results } = await env.DB.prepare(
+        'SELECT display, net, bank, level, hands, graded, correct, checks, exact, drill_ms, updated_at FROM players ORDER BY net DESC LIMIT 200'
+      ).all();
+      return json({ players: results });
+    }
+    if (url.pathname === '/api/player' && req.method === 'POST') return player(req, env);
     return env.ASSETS.fetch(req);
   },
 };
+
+// ---------- leaderboard players: username + 4-digit PIN ----------
+const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+const hashPin = async (salt, pin) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pin)));
+const num = (v, lo, hi) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : lo; };
+const PUBLIC = 'display, net, bank, level, hands, graded, correct, checks, exact, drill_ms';
+
+async function player(req, env) {
+  let b;
+  try { b = await req.json(); } catch { return json({ error: 'Bad request' }, 400); }
+  const display = String(b.username || '').trim().replace(/\s+/g, ' ');
+  const pin = String(b.pin || '');
+  if (!/^[A-Za-z0-9 _.-]{3,16}$/.test(display)) return json({ error: 'Username: 3–16 letters, numbers, spaces, _ . -' }, 400);
+  if (!/^\d{4}$/.test(pin)) return json({ error: 'PIN must be 4 digits' }, 400);
+  const uname = display.toLowerCase();
+  const now = Date.now();
+  let row = await env.DB.prepare('SELECT * FROM players WHERE uname = ?').bind(uname).first();
+
+  if (!row) {
+    if (b.action !== 'join') return json({ error: 'Player not found' }, 404);
+    const salt = hex(crypto.getRandomValues(new Uint8Array(12)));
+    await env.DB.prepare('INSERT INTO players (uname, display, salt, pin_hash, updated_at) VALUES (?, ?, ?, ?, datetime(\'now\'))')
+      .bind(uname, display, salt, await hashPin(salt, pin)).run();
+    if (b.stats) await saveStats(env, uname, b.stats);
+    row = await env.DB.prepare(`SELECT ${PUBLIC} FROM players WHERE uname = ?`).bind(uname).first();
+    return json({ ok: true, created: true, player: row });
+  }
+
+  if (row.locked_until > now) return json({ error: 'Too many wrong PINs. Try again in a few minutes.' }, 429);
+  if ((await hashPin(row.salt, pin)) !== row.pin_hash) {
+    const fails = row.fails + 1;
+    await env.DB.prepare('UPDATE players SET fails = ?, locked_until = ? WHERE uname = ?')
+      .bind(fails >= 8 ? 0 : fails, fails >= 8 ? now + 15 * 60 * 1000 : 0, uname).run();
+    return json({ error: b.action === 'join' ? 'That username is taken (or the PIN is wrong)' : 'Wrong PIN' }, 401);
+  }
+  if (row.fails) await env.DB.prepare('UPDATE players SET fails = 0 WHERE uname = ?').bind(uname).run();
+  if (b.stats) await saveStats(env, uname, b.stats);
+  const out = await env.DB.prepare(`SELECT ${PUBLIC} FROM players WHERE uname = ?`).bind(uname).first();
+  return json({ ok: true, player: out });
+}
+
+async function saveStats(env, uname, s) {
+  const graded = Math.round(num(s.graded, 0, 1e7)), checks = Math.round(num(s.checks, 0, 1e6));
+  await env.DB.prepare(
+    'UPDATE players SET net = ?, bank = ?, level = ?, hands = ?, graded = ?, correct = ?, checks = ?, exact = ?, drill_ms = ?, updated_at = datetime(\'now\') WHERE uname = ?'
+  ).bind(
+    Math.round(num(s.net, -1e8, 1e8) * 100) / 100, Math.round(num(s.bank, 0, 1e8) * 100) / 100,
+    Math.round(num(s.level, 1, 10)), Math.round(num(s.hands, 0, 1e7)),
+    graded, Math.min(graded, Math.round(num(s.correct, 0, 1e7))),
+    checks, Math.min(checks, Math.round(num(s.exact, 0, 1e6))),
+    s.drill_ms ? Math.round(num(s.drill_ms, 1000, 36e5)) : null, uname
+  ).run();
+}
