@@ -12,6 +12,7 @@ A phone-first web app for practicing Hi-Lo card counting and basic strategy. Fak
 - Every decision graded against basic strategy for the table rules; **Hint** shows the book play (hinted decisions aren't graded)
 - Optional count deviations (Illustrious 18 index plays + insurance at TC ≥ +3)
 - Rules: dealer S17/H17, double after split, late surrender, 3:2 or 6:5, split to 4 hands, split aces get one card
+- Deck countdown drill: flip 1–3 cards at a time against the clock, with a hidden card and surprise mid-deck checks
 - Session report: strategy accuracy, count accuracy, average miss, peeks, net, recent misplays
 - Basic strategy chart (hard/soft/pairs) in Setup, generated for your current rules
 - Installable to the iPhone home screen (manifest + offline service worker)

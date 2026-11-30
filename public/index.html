@@ -108,7 +108,15 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .c5{background:#c8323c}.c25{background:#1f8a5b}.c100{background:#222}.c500{background:#6b3fa8}
 .betline{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--mute);margin-bottom:8px}
 .betline b{color:var(--ink);font-size:17px;font-variant-numeric:tabular-nums}
-.row2{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+.row2{display:grid;grid-template-columns:1fr 1fr 2fr;gap:8px}
+.ab.drill{border-color:var(--gold);color:var(--gold);background:transparent}
+.dz{position:relative;width:100%;height:min(44dvh,330px);border-radius:20px;background:radial-gradient(120% 90% at 50% 0%,var(--felt2),var(--felt));box-shadow:inset 0 0 0 4px #0003;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;margin:10px 0;--cw:clamp(70px,24vw,104px)}
+.dz .cards{min-height:calc(var(--cw)*1.4)}
+.dz .card+.card{margin-left:calc(var(--cw)*-.25)}
+.dz .tap{font-size:14px;color:#ffffffb0;font-weight:600}
+.dz .live{position:absolute;top:10px;right:12px;font-size:13px;font-weight:700;background:#0006;padding:3px 9px;border-radius:10px}
+.dbar{display:flex;justify-content:space-between;font-size:14px;color:var(--mute);font-variant-numeric:tabular-nums}
+.dbar b{color:var(--ink);font-size:20px}
 [hidden]{display:none!important}
 .modal{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-end;justify-content:center;z-index:20;padding-top:env(safe-area-inset-top)}
 .sheet{width:100%;max-width:560px;max-height:92dvh;overflow:auto;-webkit-overflow-scrolling:touch;background:#10291f;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border-top:1px solid #ffffff22;-webkit-user-select:text;user-select:text}
@@ -194,6 +202,7 @@ h3{font-size:15px;margin:16px 0 6px}
       </div>
       <div class="betline"><span id="betLbl">Bet per hand</span><b id="betAmt">$25</b></div>
       <div class="row2">
+        <button class="ab drill" id="drillBtn">Drill</button>
         <button class="ab" id="clearBet">Clear</button>
         <button class="ab big" id="dealBtn">Deal</button>
       </div>
@@ -482,7 +491,7 @@ function countCheck(){return new Promise(done=>{let rc=0,tc=0;
 /* ---------- modals ---------- */
 function open(){$('#modal').hidden=false}
 function close(){$('#modal').hidden=true}
-$('#modal').onclick=e=>{if(e.target.id==='modal'&&!$('#ccGo')&&!$('#ccOk'))close()};
+$('#modal').onclick=e=>{if(e.target.id==='modal'&&!$('#ccGo')&&!$('#ccOk')&&!$('#drTap')&&!$('#drAns')&&!$('#drCont'))close()};
 const SET=[['decks','Decks in the shoe',[[1,'1'],[2,'2'],[3,'3'],[4,'4'],[6,'6'],[8,'8']]],
   ['hands','Hands you play',[[1,'1'],[2,'2']]],
   ['bots','Bots at the table',[[0,'0'],[1,'1'],[2,'2'],[3,'3']]],
@@ -542,6 +551,68 @@ function report(){const acc=X.graded?Math.round(X.correct/X.graded*100):null;
   $('#rpNew').onclick=()=>{newSession(true);save('bjt-bank',G.bank);newShoe();G.seats=[];G.dealer=[];G.phase='bet';close();render();msg('New session · fresh shoe','',1800)};
   open()}
 
+/* ---------- deck countdown drill ---------- */
+function drill(){
+  let O={per:2,spot:true,myst:true,show:false,...load('bjt-drill',{})};
+  const key=()=>`${O.per}-${O.myst?1:0}`,best=load('bjt-drill-best',{}),hist=load('bjt-drill-hist',[]);
+  const OPTS=[['per','Cards per flip',[[1,'1'],[2,'2'],[3,'3']],'Flip in 2s or 3s to practice cancelling pairs'],
+    ['myst','Hidden card',[[true,'On'],[false,'Off']],'Removes one card so the deck doesn\'t just end at 0'],
+    ['spot','Surprise checks',[[true,'On'],[false,'Off']],'Asks for the count twice mid-deck'],
+    ['show','Show count while flipping',[[false,'Off'],[true,'On']],'Training wheels — turn off once you\'re steady']];
+  const fmtT=ms=>(ms/1000).toFixed(1)+'s';
+  function setupScreen(){const b=best[key()];
+    $('#sheet').innerHTML=`<h2>Deck countdown</h2><p>Flip through a full deck and keep the Hi-Lo count. Tap the felt to flip. The clock starts on your first flip and pauses during checks. Under 30 seconds is solid.</p>
+      ${OPTS.map(([k,l,os,sub])=>`<div class="opt"><span>${l}<small>${sub}</small></span><div class="seg">${os.map(([v,t])=>`<button data-k="${k}" data-v='${JSON.stringify(v)}' class="${O[k]===v?'on':''}">${t}</button>`).join('')}</div></div>`).join('')}
+      <div class="stats"><div class="stat"><span>Best clean run</span><b>${b?fmtT(b):'—'}</b><span>${O.per} per flip${O.myst?' · hidden card':''}</span></div>
+      <div class="stat"><span>Runs</span><b>${hist.length}</b><span>${hist.length?hist.filter(h=>h.ok).length+' all correct':'none yet'}</span></div></div>
+      ${hist.length?`<h3>Recent runs</h3><div class="list">${hist.slice(-6).reverse().map(h=>`<div><span>${fmtT(h.t)} · ${h.per} per flip</span><span class="${h.ok?'ok':''}">${h.ok?'All correct':`<em>${h.right}/${h.total} checks right</em>`}</span></div>`).join('')}</div>`:''}
+      <div class="btns"><button class="ab" id="drClose">Back to table</button><button class="ab big" id="drGo">Start</button></div>`;
+    for(const b of document.querySelectorAll('#sheet [data-k]'))b.onclick=()=>{O[b.dataset.k]=JSON.parse(b.dataset.v);save('bjt-drill',O);setupScreen()};
+    $('#drClose').onclick=close;$('#drGo').onclick=run}
+  function run(){
+    const deck=[];for(const s of SUITS)for(const r of RANKS)deck.push({r,s});
+    for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
+    const hidden=O.myst?deck.pop():null,flips=Math.ceil(deck.length/O.per);
+    const spots=new Set();if(O.spot)while(spots.size<2)spots.add(Math.floor(flips*(.25+Math.random()*.55)));
+    let i=0,f=0,rc=0,t0=0,paused=0,pauseAt=0,cur=[],checks=[],tick;
+    const elapsed=()=>t0?(pauseAt||performance.now())-t0-paused:0;
+    function view(){
+      $('#sheet').innerHTML=`<div class="dbar"><span>Card <b>${i}</b> / ${deck.length}</span><span><b id="drT">${fmtT(elapsed())}</b></span></div>
+        <button class="dz" id="drTap" aria-label="Flip next cards">${O.show?`<span class="live">RC ${sgn(rc)}</span>`:''}
+          <div class="cards">${cur.map(c=>{const red=c.s==='♥'||c.s==='♦';return `<div class="card ${red?'red':''} deal"><span class="ix">${c.r}<i>${c.s}</i></span><span class="pip">${c.s}</span></div>`}).join('')}</div>
+          <span class="tap">${i?'Tap to flip':'Tap to start'}</span></button>
+        <div class="btns"><button class="ab" id="drQuit">Quit</button><button class="ab" id="drRestart">Restart</button></div>`;
+      $('#drTap').onclick=flip;$('#drQuit').onclick=()=>{clearInterval(tick);setupScreen()};$('#drRestart').onclick=()=>{clearInterval(tick);run()}}
+    let wait=false;
+    function flip(){if(wait||i>=deck.length)return;
+      if(!t0){t0=performance.now();tick=setInterval(()=>{const e=$('#drT');if(e)e.textContent=fmtT(elapsed())},100)}
+      cur=deck.slice(i,i+O.per);i+=cur.length;f++;for(const c of cur)rc+=hilo(c.r);view();
+      if(i>=deck.length){wait=true;pauseAt=performance.now();clearInterval(tick);setTimeout(()=>ask(true),350)}
+      else if(spots.has(f)){spots.delete(f);wait=true;pauseAt=performance.now();setTimeout(()=>ask(false),350)}}
+    function ask(final){let g=0;
+      const draw_=()=>{$('#sheet').innerHTML=`<h2>${final?'Deck done':'Surprise check'}</h2><p>${final?(O.myst?'One card is still hidden. What\'s the running count?':'What\'s the final running count?'):`Card ${i} of ${deck.length}. Clock is paused. What's the count?`}</p>
+        <div class="stepper"><button data-d="-1" aria-label="Minus one">−</button><output>${sgn(g)}</output><button data-d="1" aria-label="Plus one">+</button></div>
+        <div class="btns" style="grid-template-columns:1fr"><button class="ab big" id="drAns">Lock it in</button></div>`;
+        for(const b of document.querySelectorAll('#sheet [data-d]'))b.onclick=()=>{g+=+b.dataset.d;draw_()};
+        $('#drAns').onclick=()=>{checks.push({g,a:rc,at:i});if(final)return finish();
+          const ok=g===rc;$('#sheet').innerHTML=`<h2>${ok?'Right on':'It was '+sgn(rc)}</h2><div class="result"><span>You said ${sgn(g)}</span><b style="color:${ok?'var(--good)':'var(--bad)'}">${sgn(rc)}</b><span>${ok?'Keep going':'Pick up from '+sgn(rc)+' and keep going'}</span></div>
+            <div class="btns" style="grid-template-columns:1fr"><button class="ab big" id="drCont">Resume</button></div>`;
+          $('#drCont').onclick=()=>{paused+=performance.now()-pauseAt;pauseAt=0;wait=false;view()}}};
+      draw_()}
+    function finish(){const t=elapsed(),right=checks.filter(c=>c.g===c.a).length,ok=right===checks.length,last=checks[checks.length-1];
+      const run_={t,per:O.per,myst:O.myst,ok,right,total:checks.length,d:Date.now()};hist.push(run_);save('bjt-drill-hist',hist.slice(-50));
+      const k=key(),pb=ok&&(!best[k]||t<best[k]);if(pb){best[k]=t;save('bjt-drill-best',best)}
+      const hv=hidden?hilo(hidden.r):0;
+      $('#sheet').innerHTML=`<h2>${ok?(pb?'New best':'Clean run'):'Not quite'}</h2>
+        <div class="stats"><div class="stat hero"><span>Time (checks excluded)</span><b>${fmtT(t)}</b><span>${(t/1000/deck.length).toFixed(2)}s per card${best[k]?' · best '+fmtT(best[k]):''}</span></div></div>
+        <div class="result"><span>Final count</span><b style="color:${last.g===last.a?'var(--good)':'var(--bad)'}">${sgn(last.a)}</b><span>you said ${sgn(last.g)}</span></div>
+        ${hidden?`<p style="text-align:center">The hidden card was <b style="color:var(--ink)">${hidden.r}${hidden.s}</b> (${hv>0?'+1':hv<0?'−1':'0'}), which is why the deck ended at ${sgn(last.a)} instead of 0.</p>`:''}
+        ${checks.length>1?`<div class="list">${checks.map((c,n)=>`<div><span>${n===checks.length-1?'Final':'Card '+c.at}: you said ${sgn(c.g)}</span><span class="${c.g===c.a?'ok':''}">${c.g===c.a?'Correct':'<em>Was '+sgn(c.a)+'</em>'}</span></div>`).join('')}</div>`:''}
+        <div class="btns"><button class="ab" id="drBack">Options</button><button class="ab big" id="drAgain">Go again</button></div>`;
+      $('#drBack').onclick=setupScreen;$('#drAgain').onclick=run}
+    view()}
+  open();setupScreen()}
+
 /* ---------- feedback ---------- */
 function feedback(){let kind='Idea',rating=0;const d=load('bjt-fb-draft',{name:'',msg:''});
   const draw_=()=>{$('#sheet').innerHTML=`<h2>Send feedback</h2><p>Bugs, ideas, anything. Your level and table settings get attached automatically.</p>
@@ -579,6 +650,7 @@ for(const c of document.querySelectorAll('[data-c]'))c.onclick=()=>{if(G.phase!=
   G.bet=G.bet===G._lastClear?v:G.bet+v;G._lastClear=null;if(G.bet*S.hands>G.bank)G.bet=Math.max(5,Math.floor(G.bank/S.hands/5)*5);save('bjt-bet',G.bet);render()};
 $('#clearBet').onclick=()=>{G.bet=5;G._lastClear=5;save('bjt-bet',G.bet);render()};
 $('#dealBtn').onclick=startRound;
+$('#drillBtn').onclick=()=>{if(G.phase==='bet'||G.phase==='done')drill()};
 $('#fbBtn').onclick=()=>{if(G.phase!=='busy')feedback();else msg('Finish dealing first, then send feedback.','',1600)};
 const setSpeed=v=>{S.speed=Math.min(10,Math.max(1,v));save('bjt-settings',S);render();msg('Speed '+S.speed+(S.speed<LV[P.lvl-1].speed?` — below level ${P.lvl} pace (${LV[P.lvl-1].speed}), count checks won't count toward leveling`:''),'',1800)};
 $('#spdDn').onclick=()=>setSpeed(S.speed-1);$('#spdUp').onclick=()=>setSpeed(S.speed+1);
