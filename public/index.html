@@ -79,7 +79,32 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .msg{min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:14px;font-weight:600;padding:4px 10px;transition:opacity .25s}
 .msg span{padding:6px 12px;border-radius:12px;background:#0005}
 .msg .shoenote{display:block;margin-top:4px;color:var(--gold);font-size:13px;font-weight:600}
-.msg .good{color:var(--good)}.msg .bad{color:var(--bad)}
+.msg .good{color:var(--good)}
+.bubble{position:fixed;left:14px;right:14px;bottom:calc(184px + env(safe-area-inset-bottom));z-index:15;background:var(--card);color:var(--cardInk);border-radius:18px;padding:14px 14px 12px;box-shadow:0 10px 30px #0008;display:flex;gap:12px;align-items:center;animation:pop .35s cubic-bezier(.2,.9,.3,1.2)}
+.bubble::after{content:"";position:absolute;bottom:-8px;left:50%;margin-left:-8px;border:8px solid transparent;border-bottom:0;border-top-color:var(--card)}
+.bubble b{display:block;font-size:16px}.bubble span{font-size:13px;color:#555}
+.bubble .go{flex:none;height:44px;padding:0 14px;border-radius:12px;background:#1f8a5b;color:#fff;font-weight:700}
+.bubble .x{flex:none;width:32px;height:44px;font-size:22px;color:#888}
+@keyframes pop{from{transform:translateY(12px) scale(.96);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.bubble{animation:none}}
+.gstep{min-height:300px}
+.gstep h2{margin-bottom:8px}
+.gstep p{font-size:15px;color:var(--ink);opacity:.9;margin:8px 0}
+.gstep .mute{color:var(--mute)}
+.gcards{display:flex;gap:6px;align-items:center;margin:10px 0;--cw:44px;flex-wrap:wrap}
+.gcards .card+.card{margin-left:0}
+.vtag{font-weight:700;font-size:18px;min-width:34px;text-align:center}
+.vrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;background:#ffffff0d;border-radius:14px;margin:8px 0}
+.vrow small{display:block;color:var(--mute);font-size:12px}
+.eq{background:#0005;border-radius:14px;padding:12px;margin:10px 0;font-size:15px;line-height:1.6}
+.eq b{color:var(--gold)}
+.dots{display:flex;justify-content:center;gap:6px;margin:14px 0 4px}
+.dots i{width:7px;height:7px;border-radius:4px;background:#ffffff30;transition:width .2s}
+.dots i.on{width:20px;background:var(--gold)}
+.do{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.do div{border-radius:14px;padding:12px;font-size:14px}
+.do .hi{background:#1f8a5b33;border:1px solid #1f8a5b}.do .lo{background:#c8323c26;border:1px solid #c8323c}
+.do b{display:block;font-size:15px;margin-bottom:4px}.msg .bad{color:var(--bad)}
 .seats{flex:1;display:flex;justify-content:center;align-items:center;gap:4px;padding-bottom:4px}
 .seat{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:6px;max-width:220px;padding:6px 2px;border-radius:16px;transition:background .2s}
 .seat.you .name{color:var(--gold);font-weight:700}
@@ -565,8 +590,9 @@ function report(){const acc=X.graded?Math.round(X.correct/X.graded*100):null;
     ${ch.length?`<h3>Count checks</h3><div class="list">${ch.slice(-10).reverse().map(c=>`<div><span>Hand ${c.r}: you said ${sgn(c.g)}</span><span class="${c.g===c.a?'ok':''}">${c.g===c.a?'Correct':'<em>Was '+sgn(c.a)+'</em>'}</span></div>`).join('')}</div>`:''}
     ${X.mistakes.length?`<h3>Recent misplays</h3><div class="list">${X.mistakes.slice(-15).reverse().map(m=>`<div><span>${m.h} vs ${m.up}${m.dev?` <small style="color:var(--mute)">(TC ${sgn(m.tc)})</small>`:''}</span><span>You: <em>${m.you}</em> · Book: <b>${m.bk}</b></span></div>`).join('')}</div>`:''}
     <div class="btns"><button class="ab" id="rpLb">Leaderboard</button><button class="ab" id="rpFb">Send feedback</button></div>
+    <button class="ab" id="rpGuide" style="width:100%;margin-top:8px">How to count cards</button>
     <div class="btns"><button class="ab" id="rpNew">New session</button><button class="ab big" id="rpOk">Keep playing</button></div>`;
-  $('#rpOk').onclick=close;$('#rpFb').onclick=feedback;$('#rpLb').onclick=()=>board();
+  $('#rpOk').onclick=close;$('#rpFb').onclick=feedback;$('#rpLb').onclick=()=>board();$('#rpGuide').onclick=()=>guide();
   $('#lvReset')&&($('#lvReset').onclick=()=>{P={lvl:1,streak:0,g:0,c:0};saveP();report();render()});
   $('#rpNew').onclick=()=>{newSession(true);save('bjt-bank',G.bank);newShoe();G.seats=[];G.dealer=[];G.phase='bet';close();render();msg('New session · fresh shoe','',1800)};
   open()}
@@ -685,6 +711,50 @@ function board(tab='net'){let rows=null,err='';const acct=load('bjt-acct',null);
   (acct?sync(true):Promise.resolve()).then(()=>fetch('/api/leaderboard',{cache:'no-store'})).then(r=>{if(!r.ok)throw 0;return r.json()})
     .then(d=>{rows=d.players||[];if($('#lbClose'))draw_()}).catch(()=>{err="Can't load the leaderboard right now.";if($('#lbClose'))draw_()})}
 
+/* ---------- first-time guide ---------- */
+const mini=(r,s)=>`<div class="card ${s==='♥'||s==='♦'?'red':''}"><span class="ix">${r}<i>${s}</i></span><span class="pip">${s}</span></div>`;
+const GUIDE=[
+ ()=>`<h2>Why counting works</h2>
+   <p>Blackjack is the one casino game with memory: cards that come out don't come back until the shuffle.</p>
+   <p>When lots of <b>10s and Aces</b> are left in the shoe, the game tilts toward <b>you</b> — more blackjacks (paid 3 to 2), better doubles, and the dealer busts more.</p>
+   <p>Counting is just keeping a rough tally of whether the cards left are rich in high cards or low cards.</p>`,
+ ()=>`<h2>Every card gets a value</h2><p class="mute">This system is called Hi-Lo.</p>
+   <div class="vrow"><div class="gcards">${mini('2','♣')}${mini('6','♥')}</div><span>2 through 6<small>Low cards leaving is good for you</small></span><span class="vtag" style="color:var(--good)">+1</span></div>
+   <div class="vrow"><div class="gcards">${mini('7','♠')}${mini('9','♦')}</div><span>7, 8, 9<small>Neutral — ignore them</small></span><span class="vtag">0</span></div>
+   <div class="vrow"><div class="gcards">${mini('K','♠')}${mini('A','♥')}</div><span>10, J, Q, K, A<small>High cards leaving is bad for you</small></span><span class="vtag" style="color:var(--bad)">−1</span></div>
+   <p class="mute">A full deck adds up to exactly 0.</p>`,
+ ()=>`<h2>Keep a running count</h2>
+   <p>Start at 0 when the shoe is shuffled. Add up every card you see — yours, the bots', the dealer's.</p>
+   <div class="gcards">${mini('K','♦')}${mini('5','♣')}${mini('3','♥')}${mini('9','♠')}${mini('Q','♣')}${mini('4','♦')}</div>
+   <div class="eq">K and 5 cancel → 0<br>3 is +1 · 9 is 0<br>Q and 4 cancel → 0<br>Running count: <b>+1</b></div>
+   <p><b>Tip:</b> don't count card by card. Pair a high card with a low card and cross them off — only count what's left over.</p>`,
+ ()=>`<h2>Turn it into the true count</h2>
+   <p>+6 means a lot more with half a deck left than with two decks left. So divide by the decks remaining:</p>
+   <div class="eq">True count = running count ÷ decks left<br>+6 with 2 decks left → <b>+3</b><br>+6 with ½ deck left → <b>+12</b></div>
+   <p>Estimate decks left from the bar under the header (in a casino, the discard tray). Nearest half deck is close enough.</p>`,
+ ()=>`<h2>What to do with it</h2>
+   <div class="do"><div class="hi"><b>True count +2 or higher</b>You have the edge. Bet more — roughly 1 extra unit per point. Take insurance at +3 or higher.</div>
+   <div class="lo"><b>True count +1 or lower</b>The house has the edge. Bet the minimum, or sit out until the shuffle.</div></div>
+   <p>Every +1 of true count is worth about half a percent to you. Around +1 the game is roughly even.</p>
+   <p class="mute">Always play basic strategy too. The counting edge is small, so misplays erase it fast.</p>`,
+ ()=>`<h2>How this app trains you</h2>
+   <div class="eq" style="line-height:1.8"><b>Peek count</b> shows the real count (it tracks how often you peek)<br><b>Count checks</b> quiz you every few hands<br><b>Hint</b> shows the book play for your hand<br><b>Drill</b> flips a deck against the clock<br><b>Lv</b> goes up as you count right at faster speeds</div>
+   <p>Start slow: speed 2, one hand, no bots. Fake money only, so play loose and learn.</p>`];
+function guide(i=0){try{localStorage.setItem('bjt-guide','1')}catch(e){}hideBubble();
+  $('#sheet').innerHTML=`<div class="gstep">${GUIDE[i]()}</div><div class="dots">${GUIDE.map((_,n)=>`<i class="${n===i?'on':''}"></i>`).join('')}</div>
+    <div class="btns"><button class="ab" id="gBack">${i?'Back':'Skip'}</button><button class="ab big" id="gNext">${i===GUIDE.length-1?'Let\'s play':'Next'}</button></div>`;
+  $('#gBack').onclick=()=>i?guide(i-1):close();$('#gNext').onclick=()=>i===GUIDE.length-1?close():guide(i+1);
+  let x0=null;const sh=$('#sheet');sh.ontouchstart=e=>{x0=e.touches[0].clientX};sh.ontouchend=e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;
+    if(!$('#gNext'))return;if(dx<-50&&i<GUIDE.length-1)guide(i+1);else if(dx>50&&i)guide(i-1)};
+  open();sh.scrollTop=0}
+function hideBubble(){const b=$('#bubble');if(b)b.remove()}
+function maybeBubble(){let seen=false;try{seen=!!localStorage.getItem('bjt-guide')}catch(e){}
+  if(seen||X.rounds>0||L.hands>0)return; // returning players never see it
+  const b=document.createElement('div');b.className='bubble';b.id='bubble';b.setAttribute('role','dialog');
+  b.innerHTML=`<div style="flex:1"><b>First time here?</b><span>Learn how to count cards in about a minute.</span></div><button class="go" id="bGo">Show me</button><button class="x" id="bX" aria-label="No thanks">×</button>`;
+  document.body.appendChild(b);$('#bGo').onclick=()=>guide();
+  $('#bX').onclick=()=>{try{localStorage.setItem('bjt-guide','1')}catch(e){}hideBubble()}}
+
 /* ---------- feedback ---------- */
 function feedback(){let kind='Idea',rating=0;const d=load('bjt-fb-draft',{name:'',msg:''});
   const draw_=()=>{$('#sheet').innerHTML=`<h2>Send feedback</h2><p>Bugs, ideas, anything. Your level and table settings get attached automatically.</p>
@@ -721,7 +791,7 @@ $('#insNo').onclick=()=>{if(G.resolveIns){const r=G.resolveIns;G.resolveIns=null
 for(const c of document.querySelectorAll('[data-c]'))c.onclick=()=>{if(G.phase!=='bet'&&G.phase!=='done')return;const v=+c.dataset.c;
   G.bet=G.bet===G._lastClear?v:G.bet+v;G._lastClear=null;if(G.bet*S.hands>G.bank)G.bet=Math.max(5,Math.floor(G.bank/S.hands/5)*5);save('bjt-bet',G.bet);render()};
 $('#clearBet').onclick=()=>{G.bet=5;G._lastClear=5;save('bjt-bet',G.bet);render()};
-$('#dealBtn').onclick=startRound;
+$('#dealBtn').onclick=()=>{hideBubble();startRound()};
 $('#drillBtn').onclick=()=>{if(G.phase==='bet'||G.phase==='done')drill()};
 $('#fbBtn').onclick=()=>{if(G.phase!=='busy')feedback();else msg('Finish dealing first, then send feedback.','',1600)};
 const setSpeed=v=>{S.speed=Math.min(10,Math.max(1,v));save('bjt-settings',S);render();msg('Speed '+S.speed+(S.speed<LV[P.lvl-1].speed?` — below level ${P.lvl} pace (${LV[P.lvl-1].speed}), count checks won't count toward leveling`:''),'',1800)};
@@ -732,7 +802,7 @@ $('#statsBtn').onclick=()=>{if(G.phase==='bet'||G.phase==='done'||G.phase==='pla
 $('#setupBtn').onclick=()=>{if(G.phase==='bet'||G.phase==='done')setup();else msg('Finish this hand first, then open Setup.','',1800)};
 addEventListener('resize',render);
 
-rollBots();newShoe();render();
+rollBots();newShoe();render();setTimeout(maybeBubble,700);
 msg(X.rounds?'Welcome back. Fresh shoe — count starts at 0.':'Place a bet and tap Deal. The count runs quietly in the background.','',4000);
 try{if('serviceWorker' in navigator&&window.top===window&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 }
