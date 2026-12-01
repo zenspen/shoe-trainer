@@ -4,26 +4,39 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Shoe Trainer Feedback</title>
+<title>Shoe Trainer Admin</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,700&family=Playfair+Display:ital,wght@1,600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0a2e21;--card:#10291f;--ink:#f3efe3;--mute:#a9c7b8;--gold:#e8c66a;--bad:#ff7b7b}
+:root{color-scheme:dark;--bg:#0a2e21;--card:#10291f;--ink:#f3efe3;--mute:#a9c7b8;--gold:#e8c66a;--good:#5fe0a1;--bad:#ff7b7b;--new:#e8c66a;--ret:#5fe0a1}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "DM Sans",system-ui,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px 40px}
-main{max-width:720px;margin:0 auto}
+main{max-width:760px;margin:0 auto}
 h1{font:italic 600 32px/1.1 "Playfair Display",Georgia,serif;margin:8px 0 4px}
-p{color:var(--mute);margin:0 0 16px}
-form{display:flex;gap:8px;margin-bottom:16px}
-input{flex:1;font:16px inherit;font-family:inherit;color:var(--ink);background:#0006;border:1px solid #ffffff22;border-radius:12px;padding:12px}
-button{font:600 15px "DM Sans",sans-serif;height:46px;padding:0 16px;border:0;border-radius:12px;background:var(--gold);color:#1b1405}
-button.ghost{background:#ffffff14;color:var(--ink)}
-.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+h3{font-size:15px;margin:22px 0 8px}
+p{color:var(--mute);margin:0 0 14px}
+form{display:flex;gap:8px;margin:12px 0 16px}
+input{flex:1;font:16px "DM Sans",sans-serif;color:var(--ink);background:#0006;border:1px solid #ffffff22;border-radius:12px;padding:12px}
+button{font:600 15px "DM Sans",sans-serif;height:46px;padding:0 16px;border:0;border-radius:12px;background:var(--gold);color:#1b1405;cursor:pointer}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs button{flex:1;background:#ffffff14;color:var(--ink)}.tabs button.on{background:var(--ink);color:var(--bg)}
+.hero{background:var(--card);border-radius:18px;padding:16px;margin-bottom:10px}
+.hero b{display:block;font-size:44px;line-height:1.05;font-variant-numeric:tabular-nums;color:var(--good)}
+.hero span{color:var(--mute);font-size:14px}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
 .sum div{background:var(--card);border-radius:14px;padding:10px}
 .sum b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
 .sum span{font-size:12px;color:var(--mute)}
+.day{display:grid;grid-template-columns:64px minmax(0,1fr) 92px;gap:10px;align-items:center;padding:6px 0;font-size:13px;border-bottom:1px solid #ffffff10}
+.day .d{color:var(--mute);white-space:nowrap}
+.bar{display:flex;height:16px;border-radius:5px;overflow:hidden;background:#ffffff0d}
+.bar i{display:block;height:100%}.bar .n{background:var(--new)}.bar .r{background:var(--ret)}
+.day .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mute);margin-bottom:4px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.row{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #ffffff10;font-size:14px}
+.row b{font-variant-numeric:tabular-nums}
 .filters{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
-.filters button{height:36px;font-size:13px;background:#ffffff14;color:var(--ink)}
-.filters button.on{background:var(--ink);color:var(--bg)}
+.filters button{height:36px;font-size:13px;background:#ffffff14;color:var(--ink)}.filters button.on{background:var(--ink);color:var(--bg)}
 article{background:var(--card);border-radius:16px;padding:14px;margin-bottom:10px}
 .meta{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute);flex-wrap:wrap}
 .tag{color:var(--gold);font-weight:700}
@@ -35,34 +48,51 @@ small{color:var(--mute);font-size:12px;overflow-wrap:anywhere;display:block}
 </head>
 <body>
 <main>
-  <h1>Player feedback</h1>
-  <p>Everything sent from the Feedback button in Shoe Trainer.</p>
+  <h1>Shoe Trainer</h1>
+  <p>Usage and player feedback. Usage is anonymous: one random id per phone, no names.</p>
   <form id="f"><input id="key" type="password" placeholder="Admin key" autocomplete="current-password"><button>Load</button></form>
+  <div class="tabs" id="tabs" hidden><button data-t="usage" class="on">Usage</button><button data-t="feedback">Feedback</button></div>
   <div id="out"></div>
 </main>
 <script>
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let items=[],filter='All';
+let key='',tab='usage',U=null,items=null,filter='All';
 try{$('#key').value=localStorage.getItem('bjt-admin')||''}catch(e){}
-function show(){
-  const kinds=['All',...new Set(items.map(i=>i.kind||'Other'))];
+const get=async path=>{const r=await fetch(path,{headers:{'x-admin-key':key},cache:'no-store'});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||'Error');return d};
+const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
+const dlabel=d=>new Date(d+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'});
+function usage(){const t=U.totals.devices,sp=U.spread,ge=k=>sp.filter(x=>x.days>=k).reduce((a,x)=>a+x.n,0);
+  const r2=ge(2),r3=ge(3),today=U.active.find(a=>a.day===U.today);
+  // fill last 14 days, newest first
+  const days=[];for(let i=0;i<14;i++){const d=new Date(Date.now()-i*864e5).toLocaleDateString('en-CA',{timeZone:'America/New_York'});days.push(d)}
+  const A=Object.fromEntries(U.active.map(a=>[a.day,a])),N=Object.fromEntries(U.fresh.map(a=>[a.day,a.n])),B=Object.fromEntries(U.back.map(a=>[a.day,a.n]));
+  const max=Math.max(1,...days.map(d=>A[d]?.active||0));
+  return `<div class="hero"><span>Came back on 3+ different days</span><b>${r3} <small style="display:inline;font-size:18px;color:var(--mute)">of ${t} phones · ${pct(r3,t)}</small></b><span>This is the "do people keep playing" number. ${r2} (${pct(r2,t)}) came back at least once.</span></div>
+  <div class="sum"><div><b>${today?.active||0}</b><span>played today</span></div><div><b>${U.week}</b><span>last 7 days</span></div><div><b>${t}</b><span>phones ever</span></div>
+    <div><b>${U.totals.installed}</b><span>on home screen</span></div><div><b>${U.players}</b><span>on leaderboard</span></div><div><b>${U.feedback}</b><span>feedback notes</span></div></div>
+  <h3>Last 14 days</h3><div class="legend"><span><i style="background:var(--new)"></i>New</span><span><i style="background:var(--ret)"></i>Returning</span><span style="margin-left:auto">players · hands</span></div>
+  ${days.map(d=>{const a=A[d],act=a?.active||0,nw=N[d]||0,rt=B[d]||0;return `<div class="day"><span class="d">${dlabel(d)}</span><div class="bar"><i class="r" style="width:${rt/max*100}%"></i><i class="n" style="width:${nw/max*100}%"></i></div><span class="v">${act} · ${a?.hands||0}</span></div>`}).join('')}
+  <h3>Where people came from</h3>${U.srcs.length?U.srcs.map(s=>`<div class="row"><span>${esc(s.src)}</span><b>${s.n}</b></div>`).join(''):'<p>No visits yet.</p>'}
+  <h3>Days played per phone</h3>${sp.length?sp.map(s=>`<div class="row"><span>${s.days} day${s.days>1?'s':''}</span><b>${s.n}</b></div>`).join(''):'<p>No visits yet.</p>'}
+  <p style="margin-top:14px;font-size:13px">Heads-up: on iPhone, Safari and the home-screen app keep separate storage, so someone who plays in Safari and then installs it shows up as two phones. Your own phone counts too.</p>`}
+function feedback(){const kinds=['All',...new Set(items.map(i=>i.kind||'Other'))];
   const rated=items.filter(i=>i.rating),avg=rated.length?(rated.reduce((a,i)=>a+i.rating,0)/rated.length).toFixed(1):'—';
-  const people=new Set(items.map(i=>(i.name||'').toLowerCase()).filter(Boolean)).size;
   const list=items.filter(i=>filter==='All'||(i.kind||'Other')===filter);
-  $('#out').innerHTML=`<div class="sum"><div><b>${items.length}</b><span>notes</span></div><div><b>${people}</b><span>named people</span></div><div><b>${avg}</b><span>avg rating</span></div><div><b>${items.filter(i=>i.kind==='Bug').length}</b><span>bugs</span></div></div>
-    <div class="filters">${kinds.map(k=>`<button data-k="${esc(k)}" class="${k===filter?'on':''}">${esc(k)}</button>`).join('')}<button class="ghost" id="copy">Copy all as text</button></div>
+  return `<div class="sum"><div><b>${items.length}</b><span>notes</span></div><div><b>${avg}</b><span>avg rating</span></div><div><b>${items.filter(i=>i.kind==='Bug').length}</b><span>bugs</span></div></div>
+    <div class="filters">${kinds.map(k=>`<button data-k="${esc(k)}" class="${k===filter?'on':''}">${esc(k)}</button>`).join('')}<button id="copy">Copy all as text</button></div>
     ${list.length?list.map(i=>`<article><div class="meta"><span><span class="tag">${esc(i.kind||'Other')}</span> · ${esc(i.name||'Anonymous')}${i.rating?' · '+'★'.repeat(i.rating):''}</span><span>${esc(new Date(i.created_at.replace(' ','T')+'Z').toLocaleString())}</span></div>
-      <div class="msg">${esc(i.message)}</div><small>Level ${esc(i.level??'?')} · ${esc(i.settings||'')}</small></article>`).join(''):'<p>No feedback yet.</p>'}`;
-  for(const b of document.querySelectorAll('[data-k]'))b.onclick=()=>{filter=b.dataset.k;show()};
-  $('#copy').onclick=async()=>{const t=list.map(i=>`[${i.kind||'Other'}] ${i.name||'Anonymous'}${i.rating?' ('+i.rating+'/5)':''} — ${i.created_at}\n${i.message}`).join('\n\n');
-    try{await navigator.clipboard.writeText(t);$('#copy').textContent='Copied'}catch(e){$('#copy').textContent='Copy failed'}};
-}
-$('#f').onsubmit=async e=>{e.preventDefault();const key=$('#key').value.trim();$('#out').innerHTML='<p>Loading…</p>';
-  try{const r=await fetch('/api/feedback',{headers:{'x-admin-key':key},cache:'no-store'});const d=await r.json();
-    if(!r.ok)throw new Error(d.error||'Error');try{localStorage.setItem('bjt-admin',key)}catch(e){}items=d.items;show()}
-  catch(err){$('#out').innerHTML=`<p class="err">${esc(err.message)}</p>`}};
+      <div class="msg">${esc(i.message)}</div><small>Level ${esc(i.level??'?')} · ${esc(i.settings||'')}</small></article>`).join(''):'<p>No feedback yet.</p>'}`}
+async function show(){const o=$('#out');
+  try{if(tab==='usage'){if(!U){o.innerHTML='<p>Loading…</p>';U=await get('/api/stats')}o.innerHTML=usage()}
+    else{if(!items){o.innerHTML='<p>Loading…</p>';items=(await get('/api/feedback')).items}o.innerHTML=feedback();
+      for(const b of document.querySelectorAll('[data-k]'))b.onclick=()=>{filter=b.dataset.k;show()};
+      $('#copy').onclick=async()=>{const t=items.filter(i=>filter==='All'||(i.kind||'Other')===filter).map(i=>`[${i.kind||'Other'}] ${i.name||'Anonymous'}${i.rating?' ('+i.rating+'/5)':''} — ${i.created_at}\n${i.message}`).join('\n\n');
+        try{await navigator.clipboard.writeText(t);$('#copy').textContent='Copied'}catch(e){$('#copy').textContent='Copy failed'}}}}
+  catch(err){o.innerHTML=`<p class="err">${esc(err.message)}</p>`;if(err.message==='Wrong key')$('#tabs').hidden=true}}
+for(const b of document.querySelectorAll('#tabs button'))b.onclick=()=>{tab=b.dataset.t;for(const x of document.querySelectorAll('#tabs button'))x.classList.toggle('on',x===b);show()};
+$('#f').onsubmit=e=>{e.preventDefault();key=$('#key').value.trim();U=null;items=null;try{localStorage.setItem('bjt-admin',key)}catch(e){}$('#tabs').hidden=false;show()};
 if($('#key').value)$('#f').requestSubmit();
 }
 </script>

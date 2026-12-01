@@ -21,8 +21,7 @@ export default {
         return json({ ok: true });
       }
       if (req.method === 'GET') {
-        const row = await env.DB.prepare("SELECT value FROM config WHERE key = 'admin_key'").first();
-        if (!row || req.headers.get('x-admin-key') !== row.value) return json({ error: 'Wrong key' }, 401);
+        if (!(await isAdmin(req, env))) return json({ error: 'Wrong key' }, 401);
         const { results } = await env.DB.prepare('SELECT * FROM feedback ORDER BY id DESC LIMIT 1000').all();
         return json({ items: results });
       }
@@ -35,6 +34,11 @@ export default {
       return json({ players: results });
     }
     if (url.pathname === '/api/player' && req.method === 'POST') return player(req, env);
+    if (url.pathname === '/api/ping' && req.method === 'POST') return ping(req, env);
+    if (url.pathname === '/api/stats' && req.method === 'GET') {
+      if (!(await isAdmin(req, env))) return json({ error: 'Wrong key' }, 401);
+      return stats(env);
+    }
     return env.ASSETS.fetch(req);
   },
 };
@@ -90,4 +94,47 @@ async function saveStats(env, uname, s) {
     checks, Math.min(checks, Math.round(num(s.exact, 0, 1e6))),
     s.drill_ms ? Math.round(num(s.drill_ms, 1000, 36e5)) : null, uname
   ).run();
+}
+
+// ---------- anonymous usage: one random id per phone, no personal data ----------
+async function isAdmin(req, env) {
+  const row = await env.DB.prepare("SELECT value FROM config WHERE key = 'admin_key'").first();
+  return !!row && req.headers.get('x-admin-key') === row.value;
+}
+const etDay = (d = new Date()) => d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
+
+async function ping(req, env) {
+  let b;
+  try { b = JSON.parse(await req.text()); } catch { return json({ error: 'Bad request' }, 400); } // sendBeacon posts text/plain
+  const device = String(b.d || '');
+  if (!/^[a-z0-9-]{8,40}$/i.test(device)) return json({ error: 'Bad id' }, 400);
+  const day = etDay(), inst = b.inst ? 1 : 0;
+  const n = Math.round(num(b.n, 0, 500));
+  await env.DB.prepare(
+    'INSERT INTO devices (device, first_day, src, installed, last_day) VALUES (?, ?, ?, ?, ?) ' +
+    'ON CONFLICT(device) DO UPDATE SET last_day = excluded.last_day, installed = MAX(installed, excluded.installed)'
+  ).bind(device, day, clip(b.src, 40), inst, day).run();
+  const col = b.ev === 'hands' ? 'hands' : b.ev === 'drill' ? 'drills' : 'opens';
+  const inc = col === 'opens' ? 1 : n;
+  await env.DB.prepare(
+    `INSERT INTO daily (day, device, ${col}) VALUES (?, ?, ?) ON CONFLICT(day, device) DO UPDATE SET ${col} = ${col} + excluded.${col}`
+  ).bind(day, device, inc).run();
+  return json({ ok: true });
+}
+
+async function stats(env) {
+  const today = etDay(), since = etDay(new Date(Date.now() - 20 * 864e5));
+  const q = (sql, ...a) => env.DB.prepare(sql).bind(...a).all().then(r => r.results);
+  const [tot, active, fresh, back, spread, srcs, players, fb] = await Promise.all([
+    q('SELECT COUNT(*) devices, COALESCE(SUM(installed),0) installed FROM devices'),
+    q('SELECT day, COUNT(*) active, SUM(hands) hands, SUM(drills) drills FROM daily WHERE day >= ? GROUP BY day ORDER BY day', since),
+    q('SELECT first_day day, COUNT(*) n FROM devices WHERE first_day >= ? GROUP BY first_day', since),
+    q('SELECT d.day, COUNT(*) n FROM daily d JOIN devices v ON v.device = d.device WHERE d.day >= ? AND v.first_day < d.day GROUP BY d.day', since),
+    q('SELECT c days, COUNT(*) n FROM (SELECT device, COUNT(*) c FROM daily GROUP BY device) GROUP BY c ORDER BY c'),
+    q("SELECT COALESCE(src, 'direct') src, COUNT(*) n FROM devices GROUP BY 1 ORDER BY n DESC LIMIT 12"),
+    q('SELECT COUNT(*) n FROM players'),
+    q('SELECT COUNT(*) n FROM feedback'),
+  ]);
+  const wk = await q('SELECT COUNT(DISTINCT device) n FROM daily WHERE day >= ?', etDay(new Date(Date.now() - 6 * 864e5)));
+  return json({ today, totals: tot[0], week: wk[0].n, active, fresh, back, spread, srcs, players: players[0].n, feedback: fb[0].n });
 }

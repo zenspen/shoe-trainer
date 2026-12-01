@@ -433,7 +433,7 @@ function settleHand(s,h,res,rc,ret){h.res=res;h.rc=rc;h.ret=ret;if(s.kind==='you
 function endRound(){
   X.rounds++;G.phase='done';G.act=null;
   let net=-G.ins;for(const s of G.seats)if(s.kind==='you')for(const h of s.hands)net+=h.ret-h.bet;
-  L.net+=net;L.hands++;saveL();sync();
+  L.net+=net;L.hands++;saveL();sync();track('hands');
   const m=$('#msg').textContent;
   const note=shoeNote();
   msg((m&&m.startsWith('Dealer has')?m+' · ':'')+(net>0?'You won '+fmt(net):net<0?'You lost '+fmt(-net):'Push — even')+(note?`<br><small class="shoenote">${note}</small>`:''),net>0?'good':net<0?'bad':'');
@@ -647,7 +647,7 @@ function drill(){
           $('#drCont').onclick=()=>{paused+=performance.now()-pauseAt;pauseAt=0;wait=false;view()}}};
       draw_()}
     function finish(){const t=elapsed(),right=checks.filter(c=>c.g===c.a).length,ok=right===checks.length,last=checks[checks.length-1];
-      const run_={t,per:O.per,myst:O.myst,ok,right,total:checks.length,d:Date.now()};hist.push(run_);save('bjt-drill-hist',hist.slice(-50));
+      const run_={t,per:O.per,myst:O.myst,ok,right,total:checks.length,d:Date.now()};hist.push(run_);track('drill');save('bjt-drill-hist',hist.slice(-50));
       const k=key(),pb=ok&&(!best[k]||t<best[k]);if(pb){best[k]=t;save('bjt-drill-best',best);sync()}
       const hv=hidden?hilo(hidden.r):0;
       $('#sheet').innerHTML=`<h2>${ok?(pb?'New best':'Clean run'):'Not quite'}</h2>
@@ -710,6 +710,23 @@ function board(tab='net'){let rows=null,err='';const acct=load('bjt-acct',null);
   open();draw_();
   (acct?sync(true):Promise.resolve()).then(()=>fetch('/api/leaderboard',{cache:'no-store'})).then(r=>{if(!r.ok)throw 0;return r.json()})
     .then(d=>{rows=d.players||[];if($('#lbClose'))draw_()}).catch(()=>{err="Can't load the leaderboard right now.";if($('#lbClose'))draw_()})}
+
+/* ---------- anonymous usage stats (random id per phone, no personal data) ---------- */
+const DEV=(()=>{let d=load('bjt-dev',null);if(!d){d=(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36));save('bjt-dev',d)}return d})();
+const INST=(()=>{try{return navigator.standalone===true||matchMedia('(display-mode: standalone)').matches}catch(e){return false}})();
+const pend={hands:0,drill:0};
+function beacon(body){const b=JSON.stringify({d:DEV,inst:INST,...body});
+  try{if(navigator.sendBeacon&&navigator.sendBeacon('/api/ping',b))return}catch(e){}
+  fetch('/api/ping',{method:'POST',body:b,keepalive:true}).catch(()=>{})}
+function track(ev){pend[ev]++;if(pend.hands>=10||ev==='drill')flush()}
+function flush(){for(const ev of['hands','drill'])if(pend[ev]){beacon({ev,n:pend[ev]});pend[ev]=0}}
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush()});
+addEventListener('pagehide',flush);
+function trackOpen(){let src=null;try{const u=new URL(location.href);src=u.searchParams.get('s')||u.searchParams.get('src');
+    if(!src&&document.referrer){const h=new URL(document.referrer).hostname;if(h&&h!==location.hostname)src=h.replace(/^(www|l|m|lm)\./,'')}
+    if(!src&&INST)src='home-screen';
+    if(src){src=src.toLowerCase();if(src==='ig'||src.includes('instagram'))src='instagram';else if(src.includes('facebook')||src==='fb')src='facebook';else if(src==='t.co'||src.includes('twitter')||src==='x.com')src='x/twitter';else if(src.includes('tiktok'))src='tiktok'}}catch(e){}
+  beacon({ev:'open',src})}
 
 /* ---------- first-time guide ---------- */
 const mini=(r,s)=>`<div class="card ${s==='♥'||s==='♦'?'red':''}"><span class="ix">${r}<i>${s}</i></span><span class="pip">${s}</span></div>`;
@@ -803,6 +820,8 @@ $('#setupBtn').onclick=()=>{if(G.phase==='bet'||G.phase==='done')setup();else ms
 addEventListener('resize',render);
 
 rollBots();newShoe();render();setTimeout(maybeBubble,700);
+if(location.protocol==='https:'||location.hostname==='localhost')trackOpen();
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-(window._lastOpen||0)>30*60e3){window._lastOpen=Date.now();trackOpen()}});window._lastOpen=Date.now();
 msg(X.rounds?'Welcome back. Fresh shoe — count starts at 0.':'Place a bet and tap Deal. The count runs quietly in the background.','',4000);
 try{if('serviceWorker' in navigator&&window.top===window&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 }
