@@ -414,7 +414,7 @@ async function startRound(){
       if(G.ins)G.bank+=G.ins*3;
       for(const s of G.seats)for(const h of s.hands){if(isBJ(h))settleHand(s,h,'Push','p',h.bet);else settleHand(s,h,'Lose','l',0)}
       msg('Dealer has blackjack'+(G.ins?' — insurance pays 2 to 1':''),'bad');return endRound()}
-    if(G.ins){msg('No dealer blackjack — insurance lost','',1800)}
+    if(G.ins){msg(`Dealer doesn't have blackjack — your ${fmt(G.ins)} insurance side bet loses. Your hand plays on.`,'',3200)}
   }
   for(const s of G.seats){for(let i=0;i<s.hands.length;i++){G.act={s,i};render();await playHand(s,i)}}
   G.act=null;
@@ -469,9 +469,9 @@ async function insurance(){
   const cost=G.seats.filter(s=>s.kind==='you').reduce((a,s)=>a+s.hands[0].bet/2,0);
   G.phase='insure';$('#insCost').textContent=fmt(cost);$('#insYes').disabled=G.bank<cost;render();
   const take=await new Promise(r=>{G.resolveIns=r});
-  const tc=TC(),should=S.dev&&Math.trunc(tc)>=3;X.ins.n++;
-  const ok=take===should;if(ok)X.ins.ok++;else X.mistakes.push({h:'Insurance',up:'A',you:take?'Insure':'Decline',bk:should?'Insure':'Decline',dev:S.dev?'TC ≥ +3':null,tc:Math.round(tc*10)/10});
-  if(S.fb)msg(ok?`✓ ${should?'Take it — TC ≥ +3':'Correct — never take insurance at this count'}`:`✗ Book says ${should?'take insurance (TC ≥ +3)':'decline insurance'+(S.dev?' unless TC ≥ +3':'')}`,ok?'good':'bad',2200);
+  const tc=TC(),should=Math.trunc(tc)>=3;X.ins.n++; // insurance is always graded on the count: it's the #1 counting play and the guide teaches it
+  const ok=take===should;if(ok)X.ins.ok++;else X.mistakes.push({h:'Insurance',up:'A',you:take?'Insure':'Decline',bk:should?'Insure':'Decline',dev:'TC ≥ +3',tc:Math.round(tc*10)/10});
+  if(S.fb)msg(ok?`✓ ${should?'Good insurance — count is +3 or higher':'Correct — only insure at true count +3 or higher'}`:`✗ ${should?'Count is +3 or higher — take insurance here':'Decline insurance below true count +3'}`,ok?'good':'bad',2200);
   if(take){G.ins=cost;G.bank-=cost}
   G.phase='busy';render();await sleep(D());
 }
