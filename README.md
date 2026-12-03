@@ -15,6 +15,7 @@ A phone-first web app for practicing Hi-Lo card counting and basic strategy. Fak
 - Deck countdown drill: flip 1–3 cards at a time against the clock, with a hidden card and surprise mid-deck checks
 - Leaderboard: username + 4-digit PIN; ranks lifetime winnings, level, book %, count %, drill time (D1 `players` table)
 - Anonymous usage stats (random id per phone) + admin Usage tab at /admin.html
+- Share sheet: native share, copy link, QR code, home-screen install steps (iOS Safari, in-app browsers, Android install prompt)
 - Session report: strategy accuracy, count accuracy, average miss, peeks, net, recent misplays
 - Basic strategy chart (hard/soft/pairs) in Setup, generated for your current rules
 - Installable to the iPhone home screen (manifest + offline service worker)

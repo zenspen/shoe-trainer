@@ -80,6 +80,14 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .msg span{padding:6px 12px;border-radius:12px;background:#0005}
 .msg .shoenote{display:block;margin-top:4px;color:var(--gold);font-size:13px;font-weight:600}
 .msg .good{color:var(--good)}
+.qr{display:flex;gap:14px;align-items:center;background:#ffffff0d;border-radius:16px;padding:12px;margin:12px 0}
+.qr img{width:112px;height:112px;border-radius:10px;flex:none;background:#fff}
+.qr span{font-size:14px;color:var(--mute)}
+.steps{counter-reset:s;margin:8px 0;padding:0;list-style:none}
+.steps li{counter-increment:s;position:relative;padding:8px 0 8px 40px;font-size:15px;line-height:1.6}
+.steps li::before{content:counter(s);position:absolute;left:0;top:8px;width:26px;height:26px;border-radius:13px;background:var(--gold);color:#1b1405;font-weight:700;font-size:14px;display:grid;place-items:center}
+.ico{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:7px;background:#ffffff1c;vertical-align:-7px;margin:0 2px}
+.ok{color:var(--good)}
 .bubble{position:fixed;left:14px;right:14px;bottom:calc(184px + env(safe-area-inset-bottom));z-index:15;background:var(--card);color:var(--cardInk);border-radius:18px;padding:14px 14px 12px;box-shadow:0 10px 30px #0008;display:flex;gap:12px;align-items:center;animation:pop .35s cubic-bezier(.2,.9,.3,1.2)}
 .bubble::after{content:"";position:absolute;bottom:-8px;left:50%;margin-left:-8px;border:8px solid transparent;border-bottom:0;border-top-color:var(--card)}
 .bubble b{display:block;font-size:16px}.bubble span{font-size:13px;color:#555}
@@ -203,7 +211,7 @@ h3{font-size:15px;margin:16px 0 6px}
     <button id="lbBtn" class="hb ic" aria-label="Leaderboard"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 20h8"/></svg></button>
     <button id="fbBtn" class="hb ic" aria-label="Send feedback"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg></button>
   </header>
-  <div class="shoe"><span id="shoeTxt">2 decks</span><div class="meter"><i id="meterFill"></i><b id="cutMark"></b></div><button id="lvChip" class="lv">Lv 1</button><div class="spd"><button id="spdDn" aria-label="Slower">−</button><span id="spdTxt">Speed 3</span><button id="spdUp" aria-label="Faster">+</button></div></div>
+  <div class="shoe"><span id="shoeTxt">2 decks</span><div class="meter"><i id="meterFill"></i><b id="cutMark"></b></div><button id="lvChip" class="lv">Lv 1</button><button id="shareBtn" class="spd" style="width:34px;justify-content:center" aria-label="Share the app"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><div class="spd"><button id="spdDn" aria-label="Slower">−</button><span id="spdTxt">Speed 3</span><button id="spdUp" aria-label="Faster">+</button></div></div>
   <main class="felt">
     <section class="dealer">
       <div class="slbl">Dealer <span id="dTot"></span></div>
@@ -433,7 +441,7 @@ function settleHand(s,h,res,rc,ret){h.res=res;h.rc=rc;h.ret=ret;if(s.kind==='you
 function endRound(){
   X.rounds++;G.phase='done';G.act=null;
   let net=-G.ins;for(const s of G.seats)if(s.kind==='you')for(const h of s.hands)net+=h.ret-h.bet;
-  L.net+=net;L.hands++;saveL();sync();track('hands');
+  L.net+=net;L.hands++;saveL();sync();track('hands');setTimeout(maybeInstallNudge,1200);
   const m=$('#msg').textContent;
   const note=shoeNote();
   msg((m&&m.startsWith('Dealer has')?m+' · ':'')+(net>0?'You won '+fmt(net):net<0?'You lost '+fmt(-net):'Push — even')+(note?`<br><small class="shoenote">${note}</small>`:''),net>0?'good':net<0?'bad':'');
@@ -590,9 +598,9 @@ function report(){const acc=X.graded?Math.round(X.correct/X.graded*100):null;
     ${ch.length?`<h3>Count checks</h3><div class="list">${ch.slice(-10).reverse().map(c=>`<div><span>Hand ${c.r}: you said ${sgn(c.g)}</span><span class="${c.g===c.a?'ok':''}">${c.g===c.a?'Correct':'<em>Was '+sgn(c.a)+'</em>'}</span></div>`).join('')}</div>`:''}
     ${X.mistakes.length?`<h3>Recent misplays</h3><div class="list">${X.mistakes.slice(-15).reverse().map(m=>`<div><span>${m.h} vs ${m.up}${m.dev?` <small style="color:var(--mute)">(TC ${sgn(m.tc)})</small>`:''}</span><span>You: <em>${m.you}</em> · Book: <b>${m.bk}</b></span></div>`).join('')}</div>`:''}
     <div class="btns"><button class="ab" id="rpLb">Leaderboard</button><button class="ab" id="rpFb">Send feedback</button></div>
-    <button class="ab" id="rpGuide" style="width:100%;margin-top:8px">How to count cards</button>
+    <div class="btns" style="margin-top:8px"><button class="ab" id="rpGuide">How to count</button><button class="ab" id="rpShare">Share the app</button></div>
     <div class="btns"><button class="ab" id="rpNew">New session</button><button class="ab big" id="rpOk">Keep playing</button></div>`;
-  $('#rpOk').onclick=close;$('#rpFb').onclick=feedback;$('#rpLb').onclick=()=>board();$('#rpGuide').onclick=()=>guide();
+  $('#rpOk').onclick=close;$('#rpFb').onclick=feedback;$('#rpLb').onclick=()=>board();$('#rpGuide').onclick=()=>guide();$('#rpShare').onclick=()=>shareSheet();
   $('#lvReset')&&($('#lvReset').onclick=()=>{P={lvl:1,streak:0,g:0,c:0};saveP();report();render()});
   $('#rpNew').onclick=()=>{newSession(true);save('bjt-bank',G.bank);newShoe();G.seats=[];G.dealer=[];G.phase='bet';close();render();msg('New session · fresh shoe','',1800)};
   open()}
@@ -728,6 +736,39 @@ function trackOpen(){let src=null;try{const u=new URL(location.href);src=u.searc
     if(src){src=src.toLowerCase();if(src==='ig'||src.includes('instagram'))src='instagram';else if(src.includes('facebook')||src==='fb')src='facebook';else if(src==='t.co'||src.includes('twitter')||src==='x.com')src='x/twitter';else if(src.includes('tiktok'))src='tiktok'}}catch(e){}
   beacon({ev:'open',src})}
 
+/* ---------- share + install ---------- */
+const APP_URL='https://shoe-trainer.workbench-co.workers.dev/';
+const UA=navigator.userAgent,IOS=/iP(hone|ad|od)/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),
+  INAPP=/Instagram|FBAN|FBAV|FB_IAB|Snapchat|musical_ly|TikTok|LinkedInApp|Twitter/i.test(UA),ANDROID=/Android/i.test(UA);
+let installEvt=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
+const SHARE_ICO=`<span class="ico"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></span>`;
+function installHTML(){
+  if(INST)return `<p class="ok"><b>✓ You're using the home-screen app.</b></p>`;
+  if(installEvt||ANDROID&&!IOS)return installEvt?`<button class="ab big" id="instBtn" style="width:100%">Install the app</button>`
+    :`<ol class="steps"><li>Tap the <b>⋮</b> menu in Chrome</li><li>Tap <b>Add to Home screen</b> (or <b>Install app</b>)</li></ol>`;
+  if(IOS&&INAPP)return `<p>You're inside another app's browser, which can't add to your home screen. Open it in Safari first:</p>
+    <ol class="steps"><li>Tap <b>•••</b> (top right) and choose <b>Open in external browser</b></li><li>In Safari, tap ${SHARE_ICO} <b>Share</b> (on newer iPhones it's under <b>•••</b>)</li><li>Scroll down, tap <b>Add to Home Screen</b>, then <b>Add</b></li></ol>`;
+  if(IOS)return `<ol class="steps"><li>Tap ${SHARE_ICO} <b>Share</b> in Safari's toolbar (on newer iPhones, tap <b>•••</b> first)</li><li>Scroll down and tap <b>Add to Home Screen</b></li><li>Tap <b>Add</b>. It opens full-screen with its own icon.</li></ol><p style="font-size:13px">Heads-up: the home-screen app starts with fresh storage. Join the leaderboard there with the same username and PIN to bring your level and winnings over.</p>`;
+  return `<p>On your phone, open the link and use your browser's <b>Add to Home Screen</b> option.</p>`}
+function shareSheet(focusInstall){hideBubble();
+  const url=APP_URL+'?s=share',brag=P.lvl>1||L.net>0?`I'm level ${P.lvl}${L.net>0?` and up ${fmt(L.net)}`:''} on`:`I've been playing`;
+  const text=`${brag} Shoe Trainer — a blackjack card-counting trainer. Try it:`;
+  $('#sheet').innerHTML=`<h2>Share Shoe Trainer</h2><p>Free, no sign-up, fake money only.</p>
+    <div class="btns"><button class="ab big" id="shGo">Share link</button><button class="ab" id="shCopy">Copy link</button></div>
+    <div class="qr"><img src="qr.svg" alt="QR code for Shoe Trainer"><span><b style="color:var(--ink)">Show this to a friend.</b> Their camera opens the app.</span></div>
+    <h3 id="instHead">Put it on your home screen</h3>${installHTML()}
+    <div class="btns" style="grid-template-columns:1fr"><button class="ab" id="shClose">Back to the table</button></div>`;
+  $('#shGo').onclick=async()=>{try{if(navigator.share){await navigator.share({title:'Shoe Trainer',text,url});return}}catch(e){if(e.name==='AbortError')return}copy()};
+  const copy=async()=>{try{await navigator.clipboard.writeText(text+' '+url);$('#shCopy').textContent='Copied ✓'}catch(e){$('#shCopy').textContent=url}};
+  $('#shCopy').onclick=copy;$('#shClose').onclick=close;
+  if($('#instBtn'))$('#instBtn').onclick=async()=>{installEvt.prompt();const r=await installEvt.userChoice.catch(()=>null);installEvt=null;if(r&&r.outcome==='accepted')$('#instBtn').outerHTML='<p class="ok"><b>✓ Installed</b></p>'};
+  open();if(focusInstall)setTimeout(()=>$('#instHead')?.scrollIntoView({behavior:'smooth'}),150)}
+// one-time nudge for phone players who haven't installed yet
+function maybeInstallNudge(){if(INST||!(IOS||ANDROID)||L.hands<15||$('#bubble'))return;try{if(localStorage.getItem('bjt-inst-nudge'))return;localStorage.setItem('bjt-inst-nudge','1')}catch(e){return}
+  const b=document.createElement('div');b.className='bubble';b.id='bubble';
+  b.innerHTML=`<div style="flex:1"><b>Make it an app</b><span>Add Shoe Trainer to your home screen. It opens full-screen.</span></div><button class="go" id="bGo">Show me</button><button class="x" id="bX" aria-label="No thanks">×</button>`;
+  document.body.appendChild(b);$('#bGo').onclick=()=>shareSheet(true);$('#bX').onclick=hideBubble}
+
 /* ---------- first-time guide ---------- */
 const mini=(r,s)=>`<div class="card ${s==='♥'||s==='♦'?'red':''}"><span class="ix">${r}<i>${s}</i></span><span class="pip">${s}</span></div>`;
 const GUIDE=[
@@ -813,6 +854,7 @@ $('#drillBtn').onclick=()=>{if(G.phase==='bet'||G.phase==='done')drill()};
 $('#fbBtn').onclick=()=>{if(G.phase!=='busy')feedback();else msg('Finish dealing first, then send feedback.','',1600)};
 const setSpeed=v=>{S.speed=Math.min(10,Math.max(1,v));save('bjt-settings',S);render();msg('Speed '+S.speed+(S.speed<LV[P.lvl-1].speed?` — below level ${P.lvl} pace (${LV[P.lvl-1].speed}), count checks won't count toward leveling`:''),'',1800)};
 $('#spdDn').onclick=()=>setSpeed(S.speed-1);$('#spdUp').onclick=()=>setSpeed(S.speed+1);
+$('#shareBtn').onclick=()=>{if(G.phase!=='busy')shareSheet();else msg('Finish dealing first.','',1400)};
 $('#lbBtn').onclick=()=>{if(G.phase!=='busy')board();else msg('Finish dealing first.','',1400)};
 $('#lvChip').onclick=()=>{if(G.phase!=='busy')report()};
 $('#statsBtn').onclick=()=>{if(G.phase==='bet'||G.phase==='done'||G.phase==='play'||G.phase==='insure')report()};
