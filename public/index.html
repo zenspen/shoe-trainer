@@ -282,6 +282,9 @@ const LV=[
  {n:'Legend',speed:10,decks:8,bots:3,skill:4,streak:0,acc:0}];
 const MIN_DEC=25;
 let P={lvl:1,streak:0,g:0,c:0,...load('bjt-prog',{})};
+// count checks: 'Auto' scales with level so early levels get more chances to build a streak
+function checkEvery(){return S.check===-1?(P.lvl<=3?5:P.lvl<=6?8:10):S.check}
+if(!S.v3){if(S.check===10)S.check=-1;S.v3=true;save('bjt-settings',S)}
 
 /*ENGINE*/
 const val=r=>r==='A'?11:(r==='10'||r==='J'||r==='Q'||r==='K')?10:+r;
@@ -381,7 +384,7 @@ function totTxt(cards){const vis=cards.filter(c=>c.up);if(!vis.length||!S.totals
 function render(){
   $('#bank').textContent=fmt(G.bank);
   const left=G.shoe.length-G.pos;$('#meterFill').style.width=(left/G.shoe.length*100)+'%';$('#cutMark').style.left=((1-S.pen)*100)+'%';
-  $('#shoeTxt').textContent=decksLeft()+'/'+S.decks+' decks';$('#lvChip').textContent='Lv '+P.lvl;$('#spdTxt').textContent='Speed '+S.speed;
+  $('#shoeTxt').textContent=decksLeft()+'/'+S.decks+' decks';$('#lvChip').textContent='Lv '+P.lvl+(P.lvl<10&&checkEvery()?` · ${Math.min(P.streak,LV[P.lvl-1].streak)}/${LV[P.lvl-1].streak}`:'');$('#spdTxt').textContent='Speed '+S.speed;
   $('#dealer').innerHTML=G.dealer.map(cardHTML).join('');
   const dt=totTxt(G.dealer);$('#dTot').innerHTML=dt?`<span class="tot">${dt}</span>`:'';
   const n=Math.max(1,G.seats.length||S.bots+S.hands),W=$('#seats').clientWidth||360;
@@ -445,7 +448,7 @@ function endRound(){
   const m=$('#msg').textContent;
   const note=shoeNote();
   msg((m&&m.startsWith('Dealer has')?m+' · ':'')+(net>0?'You won '+fmt(net):net<0?'You lost '+fmt(-net):'Push — even')+(note?`<br><small class="shoenote">${note}</small>`:''),net>0?'good':net<0?'bad':'');
-  if(S.check&&X.rounds%S.check===0)G.checkDue=true;
+  const ce=checkEvery();if(ce&&X.rounds%ce===0)G.checkDue=true;
   save('bjt-bank',G.bank);save('bjt-session',X);render();
   maybeLevelUp();
 }
@@ -471,7 +474,7 @@ function levelCard(){const L=LV[P.lvl-1],acc=P.g?Math.round(P.c/P.g*100):0;
     <div class="ladder">${LV.map((_,i)=>`<i class="${i<P.lvl?'on':''}"></i>`).join('')}</div>
     <div class="req"><span>Exact count checks in a row${pace?'':` <em style="color:var(--bad);font-style:normal">(needs speed ${L.speed}+)</em>`}</span><b class="${sOk?'ok':''}">${P.streak} / ${L.streak}</b></div>
     <div class="req"><span>By the book (${MIN_DEC}+ decisions)</span><b class="${aOk?'ok':''}">${P.g?acc+'%':'—'} of ${P.g} · need ${Math.round(L.acc*100)}%</b></div>
-    ${S.check?'':'<div class="req"><span style="color:var(--bad)">Count checks are off — turn them on in Setup to level up</span></div>'}
+    ${checkEvery()?'':'<div class="req"><span style="color:var(--bad)">Count checks are off — turn them on in Setup to level up</span></div>'}
     <button class="ab" id="lvReset" style="height:36px;margin-top:8px;padding:0 12px;font-size:13px">Reset level progress</button></div>`}
 async function insurance(){
   const cost=G.seats.filter(s=>s.kind==='you').reduce((a,s)=>a+s.hands[0].bet/2,0);
@@ -548,7 +551,7 @@ $('#modal').onclick=e=>{if(e.target.id==='modal'&&!$('#ccGo')&&!$('#ccOk')&&!$('
 const SET=[['decks','Decks in the shoe',[[1,'1'],[2,'2'],[3,'3'],[4,'4'],[6,'6'],[8,'8']]],
   ['hands','Hands you play',[[1,'1'],[2,'2']]],
   ['bots','Bots at the table',[[0,'0'],[1,'1'],[2,'2'],[3,'3']]],
-  ['check','Count check every',[[0,'Off'],[5,'5'],[10,'10'],[20,'20']],'hands'],
+  ['check','Count check every',[[-1,'Auto'],[5,'5'],[10,'10'],[20,'20'],[0,'Off']],'hands · Auto checks every 5 hands at levels 1–3, then less often as you level up'],
   ['dev','Count deviations',[[false,'Off'],[true,'On']],'Grades Illustrious 18 index plays + insurance at TC ≥ +3'],
   ['fb','Instant feedback',[[true,'On'],[false,'Off']],'Show right/wrong after every decision'],
   ['totals','Show hand totals',[[true,'On'],[false,'Off']]],
