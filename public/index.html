@@ -80,6 +80,17 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .msg span{padding:6px 12px;border-radius:12px;background:#0005}
 .msg .shoenote{display:block;margin-top:4px;color:var(--gold);font-size:13px;font-weight:600}
 .msg .good{color:var(--good)}
+.pace{background:#ffffff0d;border-radius:16px;padding:14px;margin:12px 0}
+.pace .top3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 12px}
+.pace .top3 b{display:block;font-size:24px;line-height:1.1;font-variant-numeric:tabular-nums}
+.pace .top3 span{font-size:11px;color:var(--mute)}
+.pace .delta{font-size:13px;font-weight:700}
+.prow{display:grid;grid-template-columns:62px minmax(0,1fr) 46px 44px;gap:8px;align-items:center;font-size:12px;padding:4px 0;font-variant-numeric:tabular-nums}
+.prow .d{color:var(--mute);white-space:nowrap}
+.prow .bar{height:10px;border-radius:5px;background:#ffffff10;overflow:hidden}
+.prow .bar i{display:block;height:100%;background:var(--gold);border-radius:5px}
+.prow .r{text-align:right;white-space:nowrap}
+.prow.hd{color:var(--mute);font-size:11px}
 .cel{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:max(20px,env(safe-area-inset-top)) 18px max(20px,env(safe-area-inset-bottom));background:radial-gradient(90% 60% at 50% 38%,#1d7a55fa,#06231afc 70%);animation:celIn .35s ease}
 .cel canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .celbox{position:relative;width:100%;max-width:400px;text-align:center;max-height:100%;overflow:auto}
@@ -467,7 +478,7 @@ function settleHand(s,h,res,rc,ret){h.res=res;h.rc=rc;h.ret=ret;if(s.kind==='you
 function endRound(){
   X.rounds++;G.phase='done';G.act=null;
   let net=(G.insRet||0)-G.ins;for(const s of G.seats)if(s.kind==='you')for(const h of s.hands)net+=h.ret-h.bet;
-  L.net+=net;L.hands++;saveL();sync();track('hands');setTimeout(maybeInstallNudge,1200);
+  L.net+=net;L.hands++;paceHand();saveL();sync();track('hands');setTimeout(maybeInstallNudge,1200);
   const m=$('#msg').textContent;
   const note=shoeNote();
   msg((m&&m.startsWith('Dealer has')?m+' · ':'')+(net>0?'You won '+fmt(net):net<0?'You lost '+fmt(-net):'Push — even')+(note?`<br><small class="shoenote">${note}</small>`:''),net>0?'good':net<0?'bad':'');
@@ -547,7 +558,8 @@ async function playHand(s,i){const h=s.hands[i],uv=val(G.dealer[0].r);
     const o=opts(s,h);let a;
     if(s.kind==='bot'){a=botChoice(h,uv,o,s.skill);await sleep(D()*1.1)}
     else{const b=book(h.cards,uv,{...o,tc:TC(),dev:S.dev},S);G.o=o;G.b={...b,lbl:label(h.cards),uv,tc:TC()};G.phase='play';G.hinted=false;render();
-      a=await new Promise(r=>{G.resolve=r});G.phase='busy';grade(a);}
+      const tA=performance.now();a=await new Promise(r=>{G.resolve=r});G.phase='busy';
+      if(!G.hinted)paceAdd('d',performance.now()-tA,a===b.a);grade(a);}
     await act(s,i,a);render();
   }
   if(total(h.cards).t>21)h.bust=true;render();await sleep(D()*.6)}
@@ -574,7 +586,7 @@ $('#countPill').onclick=()=>{const p=$('#countPill');if(p.classList.contains('on
   X.peeks++;save('bjt-session',X);const tc=TC();if(P.streak){P.streak=0;saveP();setTimeout(()=>msg('Peeking reset your count streak','bad',1800),50)}
   p.innerHTML=`RC ${sgn(G.rc)}<br>TC ${sgn(Math.round(tc*10)/10)}`;p.classList.add('on');clearTimeout(peekT);peekT=setTimeout(hidePeek,2600)};
 function hidePeek(){const p=$('#countPill');p.classList.remove('on');p.textContent='Peek count'}
-function countCheck(){return new Promise(done=>{let rc=0,tc=0;
+function countCheck(){return new Promise(done=>{let rc=0,tc=0;const tC=performance.now();
   const draw_=()=>{$('#sheet').innerHTML=`<h2>Count check</h2><p>Hand ${X.rounds}. No peeking — what's the running count right now?</p>
     <div class="stepper"><button data-s="rc" data-d="-1" aria-label="Minus one">−</button><output id="rcOut">${sgn(rc)}</output><button data-s="rc" data-d="1" aria-label="Plus one">+</button></div>
     <p style="text-align:center;margin:0">And the true count (about ${decksLeft()} decks left)?</p>
@@ -582,7 +594,7 @@ function countCheck(){return new Promise(done=>{let rc=0,tc=0;
     <div class="btns"><button class="ab" id="ccSkip">Skip</button><button class="ab big" id="ccGo">Lock it in</button></div>`;
     for(const b of document.querySelectorAll('#sheet [data-s]'))b.onclick=()=>{if(b.dataset.s==='rc')rc+=+b.dataset.d;else tc+=+b.dataset.d;draw_()};
     $('#ccSkip').onclick=()=>{close();done()};
-    $('#ccGo').onclick=()=>{const atc=Math.trunc(TC());X.checks.push({g:rc,a:G.rc,tg:tc,ta:atc,r:X.rounds});save('bjt-session',X);L.checks++;if(rc===G.rc)L.exact++;saveL();
+    $('#ccGo').onclick=()=>{const atc=Math.trunc(TC());paceAdd('c',performance.now()-tC,rc===G.rc);X.checks.push({g:rc,a:G.rc,tg:tc,ta:atc,r:X.rounds});save('bjt-session',X);L.checks++;if(rc===G.rc)L.exact++;saveL();
       const LL=LV[P.lvl-1],counts=S.speed>=LL.speed,lvNote=P.lvl>=10?'':counts?(rc===G.rc?`Streak ${P.streak+1}/${LL.streak} toward level ${P.lvl+1}`:'Streak reset'):`Speed ${S.speed} is below level pace (${LL.speed}) — this check doesn't count toward leveling`;
       if(counts&&P.lvl<10){P.streak=rc===G.rc?P.streak+1:0;saveP()}
       const ok=rc===G.rc,tok=Math.abs(tc-atc)<=0;
@@ -639,7 +651,7 @@ function report(){const acc=X.graded?Math.round(X.correct/X.graded*100):null;
   const avg=ch.length?(ch.reduce((a,c)=>a+Math.abs(c.g-c.a),0)/ch.length).toFixed(1):'—';
   const net=G.bank-X.startBank,cAcc=ch.length?Math.round(exact/ch.length*100):null;
   $('#sheet').innerHTML=`<h2>Session report</h2><p>${X.rounds} hands · ${X.shoes} shoe${X.shoes>1?'s':''} · ${S.decks} decks</p>
-    ${levelCard()}
+    ${levelCard()}${paceCard()}
     <div class="stats">
       <div class="stat hero"><span>Strategy accuracy</span><b>${acc==null?'—':acc+'%'}</b><span>${X.correct} of ${X.graded} decisions by the book${X.hinted?` · ${X.hinted} hinted (not graded)`:''}</span><div class="barrow"><i style="width:${acc||0}%"></i></div></div>
       <div class="stat hero"><span>Count accuracy (running count, exact)</span><b>${cAcc==null?'—':cAcc+'%'}</b><span>${ch.length?`${exact} of ${ch.length} checks exact · ${near} within ±1 · true count right ${tcOk}/${ch.length}`:'No count checks yet — turn them on in Setup'}</span><div class="barrow"><i style="width:${cAcc||0}%"></i></div></div>
@@ -789,6 +801,34 @@ function trackOpen(){let src=null;try{const u=new URL(location.href);src=u.searc
     if(!src&&INST)src='home-screen';
     if(src){src=src.toLowerCase();if(src==='ig'||src.includes('instagram'))src='instagram';else if(src.includes('facebook')||src==='fb')src='facebook';else if(src==='t.co'||src.includes('twitter')||src==='x.com')src='x/twitter';else if(src.includes('tiktok'))src='tiktok'}}catch(e){}
   beacon({ev:'open',src})}
+
+/* ---------- pace: your own think time, independent of deal speed and table size ---------- */
+let PACE=load('bjt-pace',{});
+const dayKey=(d=new Date())=>d.toLocaleDateString('en-CA');
+function pday(){const k=dayKey();return PACE[k]||(PACE[k]={h:0,dn:0,dms:0,dok:0,cn:0,cms:0,cok:0,hd:0})}
+function paceAdd(kind,ms,ok){if(ms<150)return;const d=pday();
+  if(kind==='d'){if(ms>20000)return;d.dn++;d.dms+=ms;d.hdms=(d.hdms||0)+ms;if(ok)d.dok++}   // ignore decisions where you clearly walked away
+  else{if(ms>90000)return;d.cn++;d.cms+=ms;if(ok)d.cok++}
+  savePace()}
+function paceHand(){const d=pday();d.h++;savePace()}
+function savePace(){const ks=Object.keys(PACE).sort();while(ks.length>90)delete PACE[ks.shift()];save('bjt-pace',PACE)}
+function paceRange(days){const cut=dayKey(new Date(Date.now()-(days-1)*864e5)),t={h:0,dn:0,dms:0,dok:0,cn:0,cms:0,cok:0,hdms:0};
+  for(const[k,v]of Object.entries(PACE))if(k>=cut)for(const f in t)t[f]+=v[f]||0;return t}
+function paceCard(){const ks=Object.keys(PACE).sort();if(!ks.length||!ks.some(k=>PACE[k].dn))return '';
+  const sec=ms=>(ms/1000).toFixed(1)+'s';
+  const wk=paceRange(7),all=paceRange(400),prev={...all};for(const f in prev)prev[f]-=wk[f];
+  const avg=t=>t.dn?t.dms/t.dn:null,cAvg=t=>t.cn?t.cms/t.cn:null;
+  const a=avg(wk)??avg(all),p=prev.dn>=20?avg(prev):null;
+  const delta=a!=null&&p!=null?`<span class="delta" style="color:${a<=p?'var(--good)':'var(--bad)'}">${a<=p?'▼ '+sec(p-a)+' faster':'▲ '+sec(a-p)+' slower'} than before this week</span>`:'<span class="delta" style="color:var(--mute)">Keep playing — trend shows once you have a week of history</span>';
+  const perHand=wk.h?wk.hdms/wk.h:null,c=cAvg(wk)??cAvg(all);
+  const rows=ks.slice(-10).reverse().filter(k=>PACE[k].dn),mx=Math.max(...rows.map(k=>PACE[k].dms/PACE[k].dn));
+  const lbl=k=>new Date(k+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'});
+  return `<div class="pace"><span class="lbl">Your pace · last 7 days</span>
+    <div class="top3"><div><b>${a!=null?sec(a):'—'}</b><span>per decision</span></div><div><b>${perHand!=null?sec(perHand):'—'}</b><span>thinking per hand</span></div><div><b>${c!=null?sec(c):'—'}</b><span>per count check</span></div></div>
+    ${delta}
+    <p style="font-size:12px;margin:6px 0 10px">Only your own think time is measured, so deal speed and the number of bots don't change these numbers. Hinted decisions don't count.</p>
+    <div class="prow hd"><span>Day</span><span>Decision time (shorter is better)</span><span class="r">Avg</span><span class="r">Book</span></div>
+    ${rows.map(k=>{const v=PACE[k],m=v.dms/v.dn;return `<div class="prow"><span class="d">${lbl(k)}</span><div class="bar"><i style="width:${Math.max(4,m/mx*100)}%"></i></div><span class="r">${sec(m)}</span><span class="r">${Math.round(v.dok/v.dn*100)}%</span></div>`}).join('')}</div>`}
 
 /* ---------- share + install ---------- */
 const APP_URL='https://shoe-trainer.workbench-co.workers.dev/';
