@@ -435,7 +435,7 @@ async function startRound(){
   if(G.checkDue){G.checkDue=false;await countCheck()}
   if(G.newShoe){G.newShoe=false;G.shoe=[]}
   if(G.pos>=G.cut||G.shoe.length===0){msg('Shuffling a fresh shoe — running count resets to 0','',1600);newShoe();X.shoes++;render();await sleep(1100)}
-  msg('');G.ins=0;
+  msg('');G.ins=0;G.insRet=0;
   G.seats=buildSeats();
   for(const s of G.seats){const bet=s.kind==='you'?G.bet:25;s.hands=[mkHand(bet)];if(s.kind==='you')G.bank-=bet}
   render();
@@ -445,7 +445,7 @@ async function startRound(){
   if(up.r==='A')await insurance();
   if(uv>=10){
     if(total(G.dealer).t===21){reveal(G.dealer[1]);render();await sleep(D());
-      if(G.ins)G.bank+=G.ins*3;
+      if(G.ins){G.insRet=G.ins*3;G.bank+=G.insRet}
       for(const s of G.seats)for(const h of s.hands){if(isBJ(h))settleHand(s,h,'Push','p',h.bet);else settleHand(s,h,'Lose','l',0)}
       msg('Dealer has blackjack'+(G.ins?' — insurance pays 2 to 1':''),'bad');return endRound()}
     if(G.ins){msg(`Dealer doesn't have blackjack — your ${fmt(G.ins)} insurance side bet loses. Your hand plays on.`,'',3200)}
@@ -466,7 +466,7 @@ async function startRound(){
 function settleHand(s,h,res,rc,ret){h.res=res;h.rc=rc;h.ret=ret;if(s.kind==='you'){G.bank+=ret;if(res==='Blackjack!')X.bjs++;if(rc==='w')X.wins++;else if(rc==='l')X.losses++;else X.pushes++}}
 function endRound(){
   X.rounds++;G.phase='done';G.act=null;
-  let net=-G.ins;for(const s of G.seats)if(s.kind==='you')for(const h of s.hands)net+=h.ret-h.bet;
+  let net=(G.insRet||0)-G.ins;for(const s of G.seats)if(s.kind==='you')for(const h of s.hands)net+=h.ret-h.bet;
   L.net+=net;L.hands++;saveL();sync();track('hands');setTimeout(maybeInstallNudge,1200);
   const m=$('#msg').textContent;
   const note=shoeNote();
