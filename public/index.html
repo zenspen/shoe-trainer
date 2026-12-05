@@ -198,7 +198,15 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .dbar b{color:var(--ink);font-size:20px}
 [hidden]{display:none!important}
 .modal{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-end;justify-content:center;z-index:20;padding-top:env(safe-area-inset-top)}
-.sheet{width:100%;max-width:560px;max-height:92dvh;overflow:auto;-webkit-overflow-scrolling:touch;background:#10291f;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border-top:1px solid #ffffff22;-webkit-user-select:text;user-select:text}
+.wrap{position:relative;width:100%;max-width:560px;max-height:92dvh;display:flex;flex-direction:column;background:#10291f;border-radius:22px 22px 0 0;border-top:1px solid #ffffff22;transition:transform .25s cubic-bezier(.2,.8,.3,1);will-change:transform}
+.wrap.drag{transition:none}
+.grab{flex:none;height:26px;display:grid;place-items:center;touch-action:none;cursor:grab}
+.grab::before{content:"";width:40px;height:5px;border-radius:3px;background:#ffffff40}
+.sx{position:absolute;top:8px;right:10px;z-index:3;width:40px;height:40px;border-radius:20px;background:#ffffff18;font-size:24px;line-height:1;display:grid;place-items:center;color:var(--ink)}
+.sx[hidden]{display:none}
+.sheet{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 16px calc(18px + env(safe-area-inset-bottom));-webkit-user-select:text;user-select:text}
+.sheet h2{padding-right:44px}
+.stick{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));margin:16px -16px 0;padding:12px 16px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(#10291f00,#10291f 14px);z-index:2}
 .sheet h2{margin:0 0 4px;font:italic 600 26px/1.1 "Playfair Display",Georgia,serif}
 .sheet p{margin:4px 0 12px;color:var(--mute);font-size:14px}
 .opt{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #ffffff12}
@@ -289,7 +297,7 @@ h3{font-size:15px;margin:16px 0 6px}
     </div>
   </footer>
 </div>
-<div id="modal" class="modal" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div id="modal" class="modal" hidden><div class="wrap" id="wrap"><div class="grab" id="grab" aria-hidden="true"></div><button class="sx" id="sheetX" aria-label="Close">×</button><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div></div>
 
 <script>
 {
@@ -606,9 +614,21 @@ function countCheck(){return new Promise(done=>{let rc=0,tc=0;const tC=performan
   open();draw_()})}
 
 /* ---------- modals ---------- */
-function open(){$('#modal').hidden=false}
-function close(){$('#modal').hidden=true}
-$('#modal').onclick=e=>{if(e.target.id==='modal'&&!$('#ccGo')&&!$('#ccOk')&&!$('#drTap')&&!$('#drAns')&&!$('#drCont'))close()};
+// pop-ups: × button, tap outside, or swipe down to close (not during a count check or a drill run)
+const canDismiss=()=>!$('#ccGo')&&!$('#ccOk')&&!$('#drTap')&&!$('#drAns')&&!$('#drCont');
+function open(){const m=$('#modal');if(m.hidden)$('#sheet').scrollTop=0;m.hidden=false;$('#wrap').style.transform='';syncX()}
+function close(){$('#modal').hidden=true;$('#wrap').style.transform=''}
+function syncX(){$('#sheetX').hidden=!canDismiss()}
+new MutationObserver(syncX).observe($('#sheet'),{childList:true});
+$('#modal').onclick=e=>{if(e.target.id==='modal'&&canDismiss())close()};
+$('#sheetX').onclick=()=>{if(canDismiss())close()};
+{const w=$('#wrap'),sh=$('#sheet');let y0=null,x0=0,dy=0,on=false;
+  w.addEventListener('touchstart',e=>{const fromGrab=e.target.id==='grab';if(!canDismiss()||(!fromGrab&&sh.scrollTop>0))return;y0=e.touches[0].clientY;x0=e.touches[0].clientX;dy=0;on=false},{passive:true});
+  w.addEventListener('touchmove',e=>{if(y0==null)return;const t=e.touches[0];dy=t.clientY-y0;
+    if(!on){if(Math.abs(t.clientX-x0)>Math.abs(dy)||dy<6){if(dy<0||Math.abs(t.clientX-x0)>10)y0=null;return}on=true;w.classList.add('drag')}
+    if(e.cancelable)e.preventDefault();w.style.transform=`translateY(${Math.max(0,dy)}px)`},{passive:false});
+  w.addEventListener('touchend',()=>{if(y0==null)return;y0=null;w.classList.remove('drag');
+    if(on&&dy>110){w.style.transform='translateY(100%)';setTimeout(close,180)}else w.style.transform='';on=false})}
 const SET=[['decks','Decks in the shoe',[[1,'1'],[2,'2'],[3,'3'],[4,'4'],[6,'6'],[8,'8']]],
   ['hands','Hands you play',[[1,'1'],[2,'2']]],
   ['bots','Bots at the table',[[0,'0'],[1,'1'],[2,'2'],[3,'3']]],
@@ -629,7 +649,7 @@ const SET=[['decks','Decks in the shoe',[[1,'1'],[2,'2'],[3,'3'],[4,'4'],[6,'6']
 function setup(){let T={...S};
   const draw_=()=>{$('#sheet').innerHTML=`<h2>Table setup</h2><p>Changing these starts a fresh shoe. Hi-Lo count: 2–6 are +1, 7–9 are 0, 10s and Aces are −1.</p>
     ${SET.map(([k,l,os,sub])=>`<div class="opt" ${os==='range'||k==='skill'?'style="flex-wrap:wrap"':''}><span>${l}${os==='range'?` <b id="spdVal">${T.speed}</b>`:''}${sub?`<small>${sub}</small>`:''}</span>${os==='range'?`<input type="range" class="range" id="spdRange" min="1" max="10" step="1" value="${T.speed}">`:`<div class="seg">${os.map(([v,t])=>`<button data-k="${k}" data-v='${JSON.stringify(v)}' class="${T[k]===v?'on':''}">${t}</button>`).join('')}</div>`}</div>`).join('')}
-    <div class="btns"><button class="ab" id="stCancel">Cancel</button><button class="ab big" id="stGo">Apply &amp; shuffle</button></div>
+    <div class="btns stick"><button class="ab" id="stCancel">Cancel</button><button class="ab big" id="stGo">Apply &amp; shuffle</button></div>
     <h3>Basic strategy chart (hard totals)</h3><div class="legend">For your current rules. H hit · S stand · D double · P split · R surrender</div>${chart(T)}`;
     for(const b of document.querySelectorAll('#sheet [data-k]'))b.onclick=()=>{T[b.dataset.k]=JSON.parse(b.dataset.v);if(T.hands+T.bots>5)T.bots=5-T.hands;draw_()};
     $('#spdRange').oninput=e=>{T.speed=+e.target.value;$('#spdVal').textContent=T.speed};
